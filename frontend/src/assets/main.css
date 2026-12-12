@@ -87,14 +87,16 @@ button.rainbow-btn .inner {
     font-weight: 700;
 }
 
-/* 마우스를 올렸을 때 */
-button.rainbow-btn:hover::before {
-    background: var(--rainbow-btn-hover-background);
-}
+/* 실제 호버 입력을 지원하는 기기에서만 호버 상태를 표시합니다. */
+@media (hover: hover) and (pointer: fine) {
+    button.rainbow-btn:hover::before {
+        background: var(--rainbow-btn-hover-background);
+    }
 
-button.rainbow-btn:hover {
-    transform: translateY(-2px);
-    filter: drop-shadow(0 0 8px #a855f7);
+    button.rainbow-btn:hover {
+        transform: translateY(-2px);
+        filter: drop-shadow(0 0 8px #a855f7);
+    }
 }
 
 button.rainbow-btn:active:not(:disabled) {

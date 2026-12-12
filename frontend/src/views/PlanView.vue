@@ -23,6 +23,7 @@ const selectedDailyDetail = ref(null)
 const isEditingDailyPlan = ref(false)
 const isSavingDailyPlan = ref(false)
 const planDetailDialog = ref(null)
+const weeklyDeleteDialog = ref(null)
 const selectedWeeklyPlan = ref(null)
 const isEditingWeeklyPlan = ref(false)
 const isDeletingPlan = ref(false)
@@ -54,7 +55,7 @@ const weeklyByDay = computed(() => Array.from({ length: 7 }, (_, day) => weeklyP
     .sort((a, b) => a.start_time.localeCompare(b.start_time))))
 
 // RecordView와 같은 방식으로 하루를 30분 단위의 48개 칸으로 구성합니다.
-const ROW_HEIGHT = 45
+const ROW_HEIGHT = 22
 const SLOT_COUNT = 48
 const TRACK_HEIGHT = ROW_HEIGHT * SLOT_COUNT
 const timeMarks = Array.from({ length: SLOT_COUNT + 1 }, (_, index) => {
@@ -337,12 +338,22 @@ async function deleteSelectedDailyPlan() {
 }
 
 // 상세 모달에서 선택한 주간 계획을 삭제하고 최신 목록을 다시 불러옵니다.
+function confirmWeeklyPlanDeletion() {
+    error.value = ''
+    weeklyDeleteDialog.value?.showModal()
+}
+
+function closeWeeklyDeleteDialog() {
+    weeklyDeleteDialog.value?.close()
+}
+
 async function deleteSelectedWeeklyPlan() {
     if (!selectedWeeklyPlan.value) return
     isDeletingPlan.value = true
     error.value = ''
     try {
         await request(`/api/studyPlan/weekly/${selectedWeeklyPlan.value.id}`, { method: 'DELETE' })
+        closeWeeklyDeleteDialog()
         closeWeeklyPlanDetails()
         await loadPlans()
     } catch (err) {
@@ -391,6 +402,7 @@ onUnmounted(() => {
     // 화면을 벗어날 때 열린 모달이 있으면 정리합니다.
     if (dialog.value?.open) dialog.value.close()
     if (dailyDeleteDialog.value?.open) dailyDeleteDialog.value.close()
+    if (weeklyDeleteDialog.value?.open) weeklyDeleteDialog.value.close()
     if (dailyDetailDialog.value?.open) dailyDetailDialog.value.close()
     if (planDetailDialog.value?.open) planDetailDialog.value.close()
 })
@@ -422,7 +434,7 @@ onUnmounted(() => {
             </div>
         </header>
 
-        <section class="plan-card">
+        <section class="plan-card" :class="{ 'daily-mode': view === 'daily' }">
             <!-- 일별 보기에서만 날짜를 이동하거나 직접 선택할 수 있습니다. -->
             <div v-if="view === 'daily'" class="period-nav">
                 <button class="arrow-button rainbow-btn" aria-label="이전" @click="moveDate(-1)">‹</button>
@@ -618,6 +630,25 @@ onUnmounted(() => {
         </dialog>
 
         <dialog
+            ref="weeklyDeleteDialog"
+            class="plan-dialog plan-confirm-dialog"
+            aria-labelledby="weekly-delete-title"
+            @click="$event.target === $event.currentTarget && closeWeeklyDeleteDialog()"
+        >
+            <h2 id="weekly-delete-title">정말 삭제하시겠습니까?</h2>
+            <p v-if="selectedWeeklyPlan" class="delete-plan-description">
+                {{ subjectMap.get(Number(selectedWeeklyPlan.subject_id))?.subject_name || selectedWeeklyPlan.subject_name }} 계획을 삭제합니다.
+            </p>
+            <p v-if="error" class="plan-error" role="alert">{{ error }}</p>
+            <div class="dialog-actions">
+                <button class="delete-plan-button" :disabled="isDeletingPlan" @click="deleteSelectedWeeklyPlan">
+                    {{ isDeletingPlan ? '삭제 중…' : '삭제' }}
+                </button>
+                <button class="cancel-button" :disabled="isDeletingPlan" @click="closeWeeklyDeleteDialog">취소</button>
+            </div>
+        </dialog>
+
+        <dialog
             ref="dailyDetailDialog"
             class="plan-dialog plan-detail-dialog"
             aria-labelledby="daily-plan-detail-title"
@@ -753,8 +784,8 @@ onUnmounted(() => {
                 </dl>
                 <p v-if="error" class="plan-error" role="alert">{{ error }}</p>
                 <div v-if="!isEditingWeeklyPlan" class="dialog-actions">
-                    <button class="delete-plan-button" :disabled="isDeletingPlan" @click="deleteSelectedWeeklyPlan">
-                        {{ isDeletingPlan ? '삭제 중…' : '삭제' }}
+                    <button class="delete-plan-button" :disabled="isDeletingPlan" @click="confirmWeeklyPlanDeletion">
+                        삭제
                     </button>
                     <button class="cancel-button" :disabled="isDeletingPlan" @click="closeWeeklyPlanDetails">취소</button>
                 </div>
@@ -828,6 +859,10 @@ onUnmounted(() => {
     border-radius: 18px;
     background: var(--stopwatch-shell-background);
     box-shadow: 0 12px 36px rgba(0, 0, 0, .09);
+}
+
+.plan-card.daily-mode {
+    box-shadow: none;
 }
 
 .period-nav {
@@ -958,15 +993,15 @@ onUnmounted(() => {
 
 .weekly-plan-block {
     position: absolute;
-    right: 3px;
-    left: 3px;
+    right: 0;
+    left: 0;
     z-index: 1;
     display: flex;
     flex-direction: column;
     gap: 2px;
     overflow: hidden;
     padding: 4px;
-    border-left: 3px solid var(--plan-color);
+    border: 1px solid var(--plan-color);
     border-radius: 5px;
     background: color-mix(in srgb, var(--plan-color) 26%, var(--surface-color));
     color: var(--text-color);
@@ -976,9 +1011,9 @@ onUnmounted(() => {
 
 .weekly-plan-block strong,
 .weekly-plan-block span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 
 .weekly-plan-block:focus-visible {
@@ -1110,6 +1145,7 @@ onUnmounted(() => {
 
 .add-button {
     position: absolute;
+    z-index: 5;
     right: 24px;
     bottom: 22px;
     width: 52px;
@@ -1135,7 +1171,10 @@ onUnmounted(() => {
 }
 
 .plan-dialog {
-    width: min(440px, calc(100vw - 28px));
+    width: min(440px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    box-sizing: border-box;
+    margin: auto;
     padding: 0;
     border: 1px solid color-mix(in srgb, var(--text-color) 15%, transparent);
     border-radius: 18px;
@@ -1426,11 +1465,9 @@ onUnmounted(() => {
     }
 
     .weekly-plan-block {
-        right: 1px;
-        left: 1px;
         padding: 2px;
-        border-left-width: 2px;
-        font-size: 8px;
+        font-size: clamp(6px, 1.6vw, 8px);
+        line-height: 1.1;
     }
 
     .period-nav {

@@ -21,6 +21,7 @@ const visibleDateRange = computed(() => {
 })
 const today = new Date()
 const records = ref([])
+const userSubjects = ref([])
 const isLoading = ref(false)
 const loadError = ref('')
 let latestRecordsRequest = 0
@@ -66,7 +67,9 @@ async function loadRecords() {
 
 onMounted(async () => {
   try {
-    if (await fetchLoginStatus()) await loadRecords()
+    if (await fetchLoginStatus()) {
+      await Promise.all([loadRecords(), loadSubjects()])
+    }
   } catch (error) {
     loadError.value = error.message || '로그인 상태를 확인하지 못했습니다.'
   }
@@ -80,6 +83,16 @@ function changeMonth(offset) {
   )
   openWeek.value = null
   loadRecords()
+}
+
+async function loadSubjects() {
+  const response = await fetch('/api/studyRecord/subjects', { credentials: 'include' })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.message || '과목 목록을 불러오지 못했습니다.')
+  userSubjects.value = data.map(subject => ({
+    name: subject.subject_name,
+    color: subject.subject_color,
+  }))
 }
 
 function formatDatabaseDateTime(date, endOfDay) {
@@ -199,9 +212,7 @@ function formatDuration(seconds = 0) {
  *    과목 이름을 가나다순으로 정렬해 팔레트 색을 차례로 배정 (과목 10개까지 서로 다른 색)
  * ========================================================= */
 const subjects = computed(() => {
-  const colorsByName = new Map(records.value.map(record => [record.subject, record.color]))
-  const names = [...colorsByName.keys()].sort((a, b) => a.localeCompare(b, 'ko'))
-  return names.map(name => ({ name, color: colorsByName.get(name) }))
+  return [...userSubjects.value].sort((a, b) => a.name.localeCompare(b.name, 'ko'))
 })
 
 const subjectColor = computed(() => new Map(subjects.value.map(s => [s.name, s.color])))
@@ -303,7 +314,7 @@ function buildWeeks(year, month) {
 /* =========================================================
  * 6. 타임라인 (크기 · 시간 눈금 · 공부 막대 위치)
  * ========================================================= */
-const ROW_H = 45                          // 30분 눈금 간격(px): 달력 눈금과 펼침 높이가 함께 사용
+const ROW_H = 22.5                        // 30분 눈금 간격(px): 기존 높이의 절반
 const SLOT_COUNT = 48                     // 24시간 / 30분 = 48칸
 const TRACK_HEIGHT = ROW_H * SLOT_COUNT   // 주 펼침 높이 = 30분 간격 × 48칸
 
@@ -477,8 +488,6 @@ function dayTotal(sessions) {
 
       <p v-if="isLoading" class="record-status" role="status">공부 기록을 불러오는 중입니다.</p>
       <p v-else-if="loadError" class="record-status error" role="alert">{{ loadError }}</p>
-      <p v-else-if="records.length === 0" class="record-status">저장된 공부 기록이 없습니다.</p>
-
       <!-- ===== 월간 캘린더 ===== -->
       <div class="calendar">
         <!-- 요일 헤더 -->
@@ -656,7 +665,8 @@ function dayTotal(sessions) {
     </dialog>
 
     <dialog ref="deleteConfirmDialog" class="record-confirm-dialog" aria-labelledby="delete-confirm-title">
-      <h2 id="delete-confirm-title">진짜 삭제하시겠습니까?</h2>
+      <h2 id="delete-confirm-title">정말 삭제하시겠습니까?</h2>
+      <p>삭제한 기록은 복구할 수 없습니다.</p>
       <div class="record-dialog-actions">
         <button type="button" class="delete-record-button" :disabled="isDeletingRecord" @click="deleteSelectedRecord">
           {{ isDeletingRecord ? '삭제 중...' : '수락' }}
@@ -755,19 +765,27 @@ function dayTotal(sessions) {
   background: var(--bg-color);
 }
 
-.nav-btn.rainbow-btn:hover::before,
-.week-toggle.rainbow-btn:hover::before,
-.week.open .week-toggle.rainbow-btn.clicked::before,
 .nav-btn.rainbow-btn:active::before,
 .week-toggle.rainbow-btn:active::before {
   background: var(--rainbow-btn-hover-background);
 }
 
-.nav-btn.rainbow-btn:hover,
-.week-toggle.rainbow-btn:hover,
 .week.open .week-toggle.rainbow-btn {
   border-color: transparent;
   color: #ffffff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav-btn.rainbow-btn:hover::before,
+  .week-toggle.rainbow-btn:hover::before {
+    background: var(--rainbow-btn-hover-background);
+  }
+
+  .nav-btn.rainbow-btn:hover,
+  .week-toggle.rainbow-btn:hover {
+    border-color: transparent;
+    color: #ffffff;
+  }
 }
 
 .nav-btn.rainbow-btn:active,
@@ -1028,9 +1046,9 @@ function dayTotal(sessions) {
 /* 과목별 공부 막대 (배경색은 과목 색으로 인라인 지정) */
 .study-block {
   position: absolute;
-  left: 3px;
-  right: 3px;
-  border: 0;
+  left: 0;
+  right: 0;
+  border: 1px solid var(--block-color);
   display: flex;
   flex-direction: column;
   padding: 2px 4px;
@@ -1042,7 +1060,7 @@ function dayTotal(sessions) {
   font-family: inherit;
   text-align: left;
   line-height: 1.2;
-  white-space: nowrap;
+  white-space: normal;
   cursor: pointer;
   appearance: none;
 }
@@ -1054,11 +1072,12 @@ function dayTotal(sessions) {
 }
 
 .block-time {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 9px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(6px, 1.5vw, 9px);
   font-weight: 700;
   opacity: 0.9;
+  line-height: 1.05;
 }
 
 /* =========================================================
@@ -1077,6 +1096,7 @@ function dayTotal(sessions) {
 .record-dialog,
 .record-confirm-dialog {
   width: min(440px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
   box-sizing: border-box;
   margin: auto;
   padding: 24px;
@@ -1301,7 +1321,8 @@ function dayTotal(sessions) {
 
   .record-dialog,
   .record-confirm-dialog {
-    width: calc(100vw - 24px);
+    width: calc(100vw - 32px);
+    max-width: calc(100vw - 32px);
     max-height: calc(100dvh - 24px);
     overflow-y: auto;
     padding: 18px;

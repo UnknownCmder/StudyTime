@@ -32,4 +32,4 @@ Signup also relies on a unique constraint for `user_text_id` so duplicate accoun
 
 ## Study-time counters
 
-When a study record is completed, its elapsed seconds minus `rest_time` are recomputed from completed `study_record` rows and written in the same transaction to the subject's `daily_study_time`, `monthly_study_time`, `yearly_study_time`, and `total_study_time`, and to the user's `user_total_study_time` counters. Deleting a completed record recomputes those counters as well. Day/month/year buckets use the record's `start_time` in UTC; `total_study_time` represents the subject's all-time total.
+When a study record is completed, its elapsed seconds minus `rest_time` are added in the same transaction to the subject's `daily_study_time`, `monthly_study_time`, `yearly_study_time`, and `total_study_time`, and to the user's `user_total_study_time` counters. Deleting a completed record subtracts that record's credited study seconds. Shortening its end time subtracts only the decrease in credited study seconds. Day/month/year counters are updated only for the UTC period containing the record's `start_time`; `total_study_time` represents the all-time total.

@@ -82,58 +82,38 @@ function getUtcStudyPeriods(value) {
     };
 }
 
-// 완료된 기록을 원천 데이터로 삼아 특정 사용자(및 선택적 과목)의 누계를 재계산합니다.
-// 기간 누계는 다음 날짜/월/년 기록이 끝날 때 자연스럽게 해당 UTC 기간의 값으로 바뀝니다.
-async function getStudyTimeTotals(connection, userId, period, subjectId = null) {
-    const subjectFilter = subjectId === null ? '' : 'AND subject_id = ?';
-    const params = [
-        toDatabaseDateTime(period.dayStart), toDatabaseDateTime(period.dayEnd),
-        toDatabaseDateTime(period.monthStart), toDatabaseDateTime(period.monthEnd),
-        toDatabaseDateTime(period.yearStart), toDatabaseDateTime(period.yearEnd),
-        userId,
-    ];
-    if (subjectId !== null) params.push(subjectId);
-
-    const [rows] = await connection.execute(`SELECT
-            COALESCE(SUM(CASE WHEN start_time >= ? AND start_time < ? THEN
-                GREATEST(0, TIMESTAMPDIFF(SECOND, start_time, end_time) - rest_time) ELSE 0 END), 0) AS daily_time,
-            COALESCE(SUM(CASE WHEN start_time >= ? AND start_time < ? THEN
-                GREATEST(0, TIMESTAMPDIFF(SECOND, start_time, end_time) - rest_time) ELSE 0 END), 0) AS monthly_time,
-            COALESCE(SUM(CASE WHEN start_time >= ? AND start_time < ? THEN
-                GREATEST(0, TIMESTAMPDIFF(SECOND, start_time, end_time) - rest_time) ELSE 0 END), 0) AS yearly_time,
-            COALESCE(SUM(GREATEST(0, TIMESTAMPDIFF(SECOND, start_time, end_time) - rest_time)), 0) AS total_time
-        FROM study_record
-        WHERE user_num_id = ? AND end_time IS NOT NULL ${subjectFilter}`, params);
-    return Object.fromEntries(Object.entries(rows[0]).map(([key, value]) => [key, Number(value)]));
-}
-
-// 계산한 누계를 과목 행과 사용자 행에 함께 반영합니다.
-async function saveStudyTimeTotals(connection, userId, subjectId, period) {
-    const subjectTotals = await getStudyTimeTotals(connection, userId, period, subjectId);
-    const userTotals = await getStudyTimeTotals(connection, userId, period);
+// 완료·삭제·수정된 기록 1건의 공부 초만 과목 및 사용자 누계에 반영합니다.
+async function applyStudyTimeDelta(connection, userId, subjectId, startTime, period, deltaSeconds) {
+    if (!deltaSeconds) return;
+    const start = databaseDateTimeToDate(startTime);
+    const dailyDelta = start >= period.dayStart && start < period.dayEnd ? deltaSeconds : 0;
+    const monthlyDelta = start >= period.monthStart && start < period.monthEnd ? deltaSeconds : 0;
+    const yearlyDelta = start >= period.yearStart && start < period.yearEnd ? deltaSeconds : 0;
 
     await connection.execute(`UPDATE user_subjects SET
-            daily_study_time = ?, monthly_study_time = ?, yearly_study_time = ?, total_study_time = ?
+            daily_study_time = GREATEST(0, daily_study_time + ?),
+            monthly_study_time = GREATEST(0, monthly_study_time + ?),
+            yearly_study_time = GREATEST(0, yearly_study_time + ?),
+            total_study_time = GREATEST(0, total_study_time + ?)
         WHERE id = ? AND user_num_id = ?`,
-    [subjectTotals.daily_time, subjectTotals.monthly_time,
-        subjectTotals.yearly_time, subjectTotals.total_time, subjectId, userId]);
+    [dailyDelta, monthlyDelta, yearlyDelta, deltaSeconds, subjectId, userId]);
 
-    // user_num_id가 UNIQUE가 아닐 수 있으므로 기존 행을 찾아 갱신하고, 없을 때만 삽입합니다.
+    // 사용자의 일·월·년 누계는 해당 기록의 시작일/월/년에만 적용합니다.
     const [totalRows] = await connection.execute(`SELECT id FROM user_total_study_time
         WHERE user_num_id = ? ORDER BY id LIMIT 1 FOR UPDATE`, [userId]);
     if (totalRows.length) {
-        // 중복 행이 이미 있다면 사용자에 해당하는 행들을 모두 동일한 최신 값으로 맞춥니다.
         await connection.execute(`UPDATE user_total_study_time SET
-                daily_time = ?, monthly_time = ?, yearly_time = ?, total_study_time = ?
+                daily_time = GREATEST(0, daily_time + ?),
+                monthly_time = GREATEST(0, monthly_time + ?),
+                yearly_time = GREATEST(0, yearly_time + ?),
+                total_study_time = GREATEST(0, total_study_time + ?)
             WHERE user_num_id = ?`,
-        [userTotals.daily_time, userTotals.monthly_time, userTotals.yearly_time,
-            userTotals.total_time, userId]);
-    } else {
+        [dailyDelta, monthlyDelta, yearlyDelta, deltaSeconds, userId]);
+    } else if (deltaSeconds > 0) {
         await connection.execute(`INSERT INTO user_total_study_time
                 (user_num_id, daily_time, monthly_time, yearly_time, total_study_time)
             VALUES (?, ?, ?, ?, ?)`,
-        [userId, userTotals.daily_time, userTotals.monthly_time,
-            userTotals.yearly_time, userTotals.total_time]);
+        [userId, dailyDelta, monthlyDelta, yearlyDelta, deltaSeconds]);
     }
 }
 
@@ -284,9 +264,15 @@ async function finishActiveStudyRecord(userId, recordId, subjectId, detail) {
             return false;
         }
 
-        // 기록의 시작 시각 기준 UTC 일/월/년에 대해 과목별 값과 사용자 전체 값을 다시 계산합니다.
+        const [completedRows] = await connection.execute(`SELECT
+                GREATEST(0, TIMESTAMPDIFF(SECOND, start_time, end_time) - rest_time) AS studied_seconds
+            FROM study_record WHERE id = ? AND user_num_id = ?`, [recordId, userId]);
+        const studiedSeconds = Number(completedRows[0]?.studied_seconds || 0);
+        // 완료된 기록 1건의 실제 공부 시간만 해당 과목과 사용자 누계에 더합니다.
         const period = getUtcStudyPeriods(record.start_time);
-        await saveStudyTimeTotals(connection, userId, subjectId, period);
+        await applyStudyTimeDelta(
+            connection, userId, subjectId, record.start_time, period, studiedSeconds,
+        );
 
         await connection.commit();
         return true;
@@ -305,7 +291,8 @@ async function deleteStudyRecord(userId, recordId) {
         await connection.beginTransaction();
         // 같은 사용자의 기록 완료 처리와 삭제 처리를 직렬화해 누계가 일치하도록 합니다.
         await connection.execute('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId]);
-        const [records] = await connection.execute(`SELECT subject_id, start_time, end_time
+        const [records] = await connection.execute(`SELECT subject_id, start_time, end_time,
+                GREATEST(0, TIMESTAMPDIFF(SECOND, start_time, end_time) - rest_time) AS studied_seconds
             FROM study_record WHERE id = ? AND user_num_id = ? FOR UPDATE`, [recordId, userId]);
         const record = records[0];
         if (!record) {
@@ -321,10 +308,11 @@ async function deleteStudyRecord(userId, recordId) {
             return false;
         }
 
-        // 진행 중 기록은 아직 누계에 들어가지 않았으므로 완료 기록을 지운 때만 합계를 다시 만듭니다.
+        // 진행 중 기록은 누계에 없으므로 완료 기록을 삭제할 때만 해당 기록의 시간을 뺍니다.
         if (record.end_time !== null && record.subject_id !== null) {
-            await saveStudyTimeTotals(
-                connection, userId, record.subject_id, getUtcStudyPeriods(record.start_time),
+            await applyStudyTimeDelta(
+                connection, userId, record.subject_id, record.start_time,
+                getUtcStudyPeriods(record.start_time), -Number(record.studied_seconds || 0),
             );
         }
         await connection.commit();
@@ -343,7 +331,8 @@ async function shortenStudyRecordEndTime(userId, recordId, endTime) {
     try {
         await connection.beginTransaction();
         await connection.execute('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId]);
-        const [records] = await connection.execute(`SELECT subject_id, start_time, end_time
+        const [records] = await connection.execute(`SELECT subject_id, start_time, end_time, rest_time,
+                GREATEST(0, TIMESTAMPDIFF(SECOND, start_time, end_time) - rest_time) AS studied_seconds
             FROM study_record WHERE id = ? AND user_num_id = ? FOR UPDATE`, [recordId, userId]);
         const record = records[0];
         if (!record || !record.subject_id || !record.end_time) {
@@ -370,7 +359,15 @@ async function shortenStudyRecordEndTime(userId, recordId, endTime) {
 
         await connection.execute('UPDATE study_record SET end_time = ? WHERE id = ? AND user_num_id = ?',
             [toDatabaseDateTime(nextEnd), recordId, userId]);
-        await saveStudyTimeTotals(connection, userId, record.subject_id, getUtcStudyPeriods(record.start_time));
+        const [updatedRows] = await connection.execute(`SELECT
+                GREATEST(0, TIMESTAMPDIFF(SECOND, start_time, end_time) - rest_time) AS studied_seconds
+            FROM study_record WHERE id = ? AND user_num_id = ?`, [recordId, userId]);
+        const reducedSeconds = Math.max(0,
+            Number(record.studied_seconds || 0) - Number(updatedRows[0]?.studied_seconds || 0));
+        await applyStudyTimeDelta(
+            connection, userId, record.subject_id, record.start_time,
+            getUtcStudyPeriods(record.start_time), -reducedSeconds,
+        );
         await connection.commit();
         return { found: true, updated: true };
     } catch (error) {

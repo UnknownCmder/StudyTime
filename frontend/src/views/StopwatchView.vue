@@ -13,6 +13,7 @@ const stopwatchStarted = ref(false)
 const laps = ref([])
 // 기록 저장 팝업의 <dialog> 요소를 참조합니다. 마운트 전에는 요소가 없습니다.
 const stopDialog = ref(null)
+const cancelConfirmDialog = ref(null)
 // 중지 시점의 시간을 팝업에 고정해서 보여주기 위한 값입니다.
 const stoppedElapsed = ref(0)
 // 서버에서 불러온 사용자의 과목과 선택/신규 과목 작성 상태입니다.
@@ -30,7 +31,7 @@ const timerError = ref('')
 const isSavingRecord = ref(false)
 const dialogError = ref('')
 
-// 화면 표시를 갱신하는 반복 타이머와 경과 시간 계산의 기준점입니다.
+// 화면 표시를 갱신하는 반복 타이머와 실제 시각 기준의 시작점입니다.
 // 이 값들은 화면에 직접 표시되지 않는 내부 제어값이므로 ref가 아닙니다.
 let stopwatchInterval = null
 let stopwatchStartedAt = 0
@@ -77,14 +78,14 @@ async function startStopwatch() {
 
   stopwatchStarted.value = true
   stopwatchRunning.value = true
-  stopwatchStartedAt = performance.now() - stopwatchElapsed.value
+  stopwatchStartedAt = Date.now() - stopwatchElapsed.value
   updateElapsedTime()
   stopwatchInterval = window.setInterval(updateElapsedTime, 200)
 }
 
-// performance.now()를 이용해 기준 시각부터 현재까지의 경과 밀리초를 계산합니다.
+// 현재 시각과 시작 기준 시각의 차이로 경과 밀리초를 계산합니다.
 function updateElapsedTime() {
-  stopwatchElapsed.value = performance.now() - stopwatchStartedAt
+  stopwatchElapsed.value = Math.max(0, Date.now() - stopwatchStartedAt)
 }
 
 // 실행 중인 기록을 일시정지합니다. 버튼 입력만 서버에 알리고 서버가 정지 시각을 생성합니다.
@@ -187,7 +188,7 @@ async function restoreActiveStopwatch() {
   const elapsedEnd = stoppedAt || new Date()
   const elapsed = elapsedEnd.getTime() - startDate.getTime() - accumulatedRest - currentRest
   stopwatchElapsed.value = Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0
-  stopwatchStartedAt = performance.now() - stopwatchElapsed.value
+  stopwatchStartedAt = Date.now() - stopwatchElapsed.value
   stopwatchStarted.value = true
   stopwatchRunning.value = !isRecordPaused.value && !isWaitingForDetails
   if (isWaitingForDetails) {
@@ -236,7 +237,7 @@ async function stopStopwatch() {
   } catch (error) {
     timerError.value = error.message || '타이머를 중지하지 못했습니다.'
     if (wasRunning) {
-      stopwatchStartedAt = performance.now() - stopwatchElapsed.value
+      stopwatchStartedAt = Date.now() - stopwatchElapsed.value
       stopwatchRunning.value = true
       stopwatchInterval = window.setInterval(updateElapsedTime, 200)
     }
@@ -343,6 +344,20 @@ async function cancelStopwatch() {
   }
 }
 
+function requestCancelStopwatch() {
+  if (isSavingRecord.value) return
+  cancelConfirmDialog.value?.showModal()
+}
+
+function dismissCancelConfirmation() {
+  cancelConfirmDialog.value?.close()
+}
+
+async function confirmCancelStopwatch() {
+  cancelConfirmDialog.value?.close()
+  await cancelStopwatch()
+}
+
 // 반복 타이머와 화면 상태, 랩 목록을 초기 상태로 되돌립니다.
 function resetStopwatch() {
   window.clearInterval(stopwatchInterval)
@@ -427,7 +442,7 @@ onBeforeUnmount(() => {
       ref="stopDialog"
       class="stop-dialog"
       aria-label="공부 기록 저장"
-      @cancel.prevent="cancelStopwatch"
+      @cancel.prevent="requestCancelStopwatch"
     >
       <form class="stop-dialog-content" @submit.prevent="saveStopwatch">
         <h2>공부 기록 저장</h2>
@@ -469,9 +484,19 @@ onBeforeUnmount(() => {
           <button type="submit" class="rainbow-btn" :disabled="isSavingRecord || !selectedSubjectId" autofocus>
             {{ isSavingRecord ? '저장 중...' : '저장' }}
           </button>
-          <button type="button" class="rainbow-btn" :disabled="isSavingRecord" @click="cancelStopwatch">취소</button>
+          <button type="button" class="rainbow-btn" :disabled="isSavingRecord" @click="requestCancelStopwatch">취소</button>
         </div>
       </form>
+    </dialog>
+    <dialog ref="cancelConfirmDialog" class="stop-dialog cancel-confirm-dialog" aria-labelledby="cancel-confirm-title">
+      <h2 id="cancel-confirm-title">정말 취소하시겠습니까</h2>
+      <p>취소하면 기록이 저장되지 않고 삭제됩니다.</p>
+      <div class="stop-dialog-actions">
+        <button type="button" class="rainbow-btn" :disabled="isSavingRecord" @click="confirmCancelStopwatch">
+          {{ isSavingRecord ? '삭제 중...' : '확인' }}
+        </button>
+        <button type="button" class="rainbow-btn" :disabled="isSavingRecord" @click="dismissCancelConfirmation">돌아가기</button>
+      </div>
     </dialog>
   </main>
 </template>
@@ -635,6 +660,7 @@ h1 {
 .stop-dialog {
     /* 팝업 크기, 스크롤, 테마 색상은 공용 라이트/다크 모드 변수를 따릅니다. */
     width: min(600px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
     max-height: calc(100dvh - 32px);
     box-sizing: border-box;
     margin: auto;

@@ -96,6 +96,7 @@ onMounted(fetchLoginStatus)
     display: grid;
     grid-template-columns: 250px 1fr;
     grid-template-rows: 60px 1fr;
+    transition: grid-template-columns 0.3s ease;
 }
 
 /* --- 상단 헤더 스타일 --- */
@@ -204,6 +205,26 @@ onMounted(fetchLoginStatus)
     padding: 20px;
     overflow-y: auto; /* 내용이 많으면 스크롤 */
     background-color: var(--bg-color);
+    min-width: 0;
+    transition: padding 0.3s ease;
+}
+
+@media (min-width: 769px) {
+    .app:has(.sidebar.closed) {
+        grid-template-columns: 0px minmax(0, 1fr);
+    }
+
+    .sidebar.closed {
+        transform: translateX(-100%);
+    }
+
+    .sidebar.closed .menu-list {
+        visibility: hidden;
+    }
+
+    .main-content {
+        grid-column: 2;
+    }
 }
 
 .login-required-message {
@@ -222,7 +243,7 @@ onMounted(fetchLoginStatus)
 
 /* 1. 사이드바가 닫혔을 때 */
 .sidebar.closed {
-    transform: translateX(-250px); /* 너비만큼 왼쪽으로 이동하여 숨김 */
+    transform: translateX(-100%);
 }
 
 /* --- 반응형 (모바일) --- */
