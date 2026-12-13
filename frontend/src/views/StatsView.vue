@@ -43,6 +43,7 @@ async function loadStats() {
   // const params = new URLSearchParams({ date: selectedDate.value, month: selectedMonth.value })
   // const response = await fetch(`/api/studyStats?${params}`, { credentials: 'include', signal: request.signal })
   // 서버가 세션 사용자와 선택한 기간을 backend/database/db.js의 getStudyStats()에 전달합니다.
+  // 달력이 고른 selectedDate와 여기서 파생한 selectedMonth를 그대로 사용합니다. 원그래프와 표도 같은 API 응답을 사용합니다.
   const request = new AbortController() // 이번 조회에만 적용할 취소 신호입니다.
   controller = request
   isLoading.value = true

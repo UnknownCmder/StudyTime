@@ -1,5 +1,7 @@
 // Vite의 demo 모드에서는 홈과 통계 화면에 아래 배열을 공급합니다.
 export const isStudyDemo = import.meta.env?.MODE === 'demo'
+// [DB 전환] 이 값은 실행 명령으로 결정됩니다. DB를 사용하려면 프로젝트 루트에서 .\start.bat 를 실행합니다.
+// 아래 배열을 직접 바꿀 필요는 없습니다. 데모 기능을 완전히 제거하려는 경우에만 파일 끝의 삭제 순서를 따릅니다.
 export const demoDate = '2026-12-13' // rank_time의 일별·월별 누계를 받은 기준일(UTC)입니다.
 export const demoUserId = 1 // 사용자 ID가 없는 예시 배열에서는 첫 행을 내 계정으로 간주합니다.
 

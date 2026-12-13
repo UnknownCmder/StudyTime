@@ -44,6 +44,7 @@ async function loadRankings() {
   // [DB 전환] 위 if (isStudyDemo) 블록 전체를 삭제합니다. 대체 코드는 아래 try 안에 이미 있습니다.
   // const response = await fetch('/api/studyStats/rankings', { signal: request.signal })
   // 이 호출은 backend/database/db.js의 getStudyRankings() 결과를 받습니다. 중복으로 붙여 넣지 마세요.
+  // 페이지 이동은 getRankingPage()가 이 응답을 10명씩 나누므로 위의 페이지 계산 코드는 그대로 둡니다.
   controller?.abort()
   const request = new AbortController() // 이번 호출에만 연결된 취소 신호입니다.
   controller = request

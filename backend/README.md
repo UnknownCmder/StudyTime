@@ -34,7 +34,7 @@ Signup also relies on a unique constraint for `user_text_id` so duplicate accoun
 
 The home page reads daily/monthly rankings from `GET /api/studyStats/rankings`. Expired counters and zero-time entries are excluded, and equal times share a rank (1, 1, 3).
 
-The statistics page uses `GET /api/studyStats?date=YYYY-MM-DD&month=YYYY-MM`. It requires a login session and reads only that user's data. The lifetime total comes from `users.total_study_time`. Subject breakdowns use completed `study_record` entries minus rest time, attributed to the record's UTC start date, matching the existing counters. Date and month selections are independent. All new SQL is in `database/db.js`.
+The statistics page uses `GET /api/studyStats?date=YYYY-MM-DD&month=YYYY-MM`. It requires a login session and reads only that user's data. The lifetime total comes from `users.total_study_time`. Subject breakdowns use completed `study_record` entries minus rest time, attributed to the record's UTC start date, matching the existing counters. The calendar sends the selected date and its month together. All new SQL is in `database/db.js`.
 
 Run the isolated tests with `node --test tests/studyStats.test.js` from `backend`. These do not require a database; SQL execution needs separate verification against live MySQL.
 
