@@ -2,16 +2,23 @@
 import { onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useAuth } from './composables/useAuth'
+import { isStudyDemo } from './utils/studyDemo'
+// [DB 전환] 이 파일의 메뉴·세션·로그인 버튼을 아래 안내대로 교체한 뒤 위 import 한 줄을 삭제합니다.
 
 const sidebarList = [
     { name: '홈', path: '/' },
     { name: '스탑워치', path: '/stopwatch' },
     { name: '공부기록', path: '/record' },
+    { name: '공부통계', path: '/stats' },
     { name: '공부계획', path: '/plan' },
     { name: '설정', path: '/' },
 ]
 
 const isSidebarOpen = ref(true)
+// DB 없이 작동하는 예시 모드에서는 배열로 확인할 수 있는 두 화면만 메뉴에 표시합니다.
+const visibleMenu = isStudyDemo ? sidebarList.filter(item => ['홈', '공부통계'].includes(item.name)) : sidebarList
+// [DB 전환] 위 visibleMenu 선언을 다음 줄로 교체합니다.
+// const visibleMenu = sidebarList // 서버 모드에서는 전체 메뉴를 사이드바에 표시합니다.
 const sidebarRef = ref(null)
 const router = useRouter()
 const { isLoggedIn, isLoginLoading, fetchLoginStatus, logout } = useAuth()
@@ -50,7 +57,10 @@ async function handleAuthButtonClick() {
     }
 }
 
-onMounted(fetchLoginStatus)
+// 배열 예시에서는 인증 서버에 접속할 필요가 없습니다.
+if (!isStudyDemo) onMounted(fetchLoginStatus)
+// [DB 전환] 위 조건문을 다음 줄로 교체하면 앱 시작 시 로그인 세션을 확인합니다.
+// onMounted(fetchLoginStatus)
 </script>
 
 <template>
@@ -61,14 +71,17 @@ onMounted(fetchLoginStatus)
             ☰ </button>
         <h1 class="logo">StudyTime</h1>
         </div>
-        <button id="btnLogin" type="button" :disabled="isLoginLoading" @click="handleAuthButtonClick">
+        <button v-if="!isStudyDemo" id="btnLogin" type="button" :disabled="isLoginLoading" @click="handleAuthButtonClick">
+            <!-- [DB 전환] 위 button 시작 태그만 다음 줄로 교체합니다.
+            <button id="btnLogin" type="button" :disabled="isLoginLoading" @click="handleAuthButtonClick">
+            -->
             {{ isLoggedIn ? '로그아웃' : '로그인' }}
         </button>
     </header>
 
     <nav id="sidebar" ref="sidebarRef" class="sidebar" :class="{ closed: !isSidebarOpen }">
         <ul class="menu-list">
-        <li v-for="site in sidebarList" :key="site.name">
+        <li v-for="site in visibleMenu" :key="site.name">
             <RouterLink :to="site.path" @click="closeMobileSidebar">{{ site.name }}</RouterLink>
         </li>
         </ul>

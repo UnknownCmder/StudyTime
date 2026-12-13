@@ -1,5 +1,92 @@
 const { pool, query, execute } = require('./connectDB');
 
+// rank_time의 현재 UTC 일/월 누계를 읽습니다. 초기화 작업 직전에도 오래된 누계가 순위에 섞이지 않게 합니다.
+// 기존 저장 함수가 사용자별 첫 번째 행을 갱신하므로 조회도 같은 행을 사용합니다.
+async function getStudyRankings() {
+    // 사용자 ID는 본인 표시용이며, 비밀번호와 이메일 등 계정 정보는 조회하지 않습니다.
+    const rows = await query(`SELECT users.id AS user_id, users.user_text_id,
+            IF(rank_time.recorded_date = UTC_DATE(), GREATEST(0, rank_time.daily_time), 0) AS daily_seconds,
+            IF(DATE_FORMAT(rank_time.recorded_date, '%Y-%m') = DATE_FORMAT(UTC_DATE(), '%Y-%m'),
+                GREATEST(0, rank_time.monthly_time), 0) AS monthly_seconds,
+            DATE_FORMAT(UTC_DATE(), '%Y-%m-%d') AS ranking_date
+        FROM rank_time
+        INNER JOIN users ON users.id = rank_time.user_num_id
+        WHERE rank_time.id = (SELECT MIN(first_rank.id) FROM rank_time AS first_rank
+            WHERE first_rank.user_num_id = rank_time.user_num_id)`);
+
+    // 지정한 누계가 0보다 큰 사용자만 내림차순으로 정렬하고 동점에는 같은 순위를 부여합니다.
+    function rankBy(field) {
+        // 응답 순서를 안정적으로 유지하기 위해 동점자는 내부 사용자 ID 순으로 나열합니다.
+        const sorted = rows.filter(row => Number(row[field]) > 0)
+            .sort((left, right) => Number(right[field]) - Number(left[field]) || left.user_id - right.user_id);
+        // 직전 사용자의 시간과 순위를 기억해 1, 1, 3 방식의 공동 순위를 계산합니다.
+        let previousSeconds = null;
+        let rank = 0;
+        return sorted.map((row, index) => {
+            // MySQL 숫자 반환 형식에 관계없이 프론트엔드에는 초 단위 숫자를 전달합니다.
+            const seconds = Number(row[field]);
+            if (seconds !== previousSeconds) rank = index + 1;
+            previousSeconds = seconds;
+            return { rank, user_id: row.user_id, user_text_id: row.user_text_id, seconds };
+        });
+    }
+
+    return {
+        date: rows[0]?.ranking_date || utcDateKey(),
+        daily: rankBy('daily_seconds'),
+        monthly: rankBy('monthly_seconds'),
+    };
+}
+
+// 선택한 UTC 날짜/월의 과목별 순공부 시간과 users에 저장된 전체 누적 시간을 반환합니다.
+// 과목 누계에는 기준 날짜가 없으므로 과거 기간 조회에는 완료된 study_record를 사용합니다.
+async function getStudyStats(userId, date, month) {
+    // 종료 경계는 다음 날/다음 달 0시이며, 기존 누계와 동일하게 기록 시작일에 공부 시간을 귀속합니다.
+    const dayStart = new Date(`${date}T00:00:00.000Z`);
+    const dayEnd = new Date(dayStart.getTime() + 86_400_000);
+    const monthStart = new Date(`${month}-01T00:00:00.000Z`);
+    const monthEnd = new Date(monthStart);
+    monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1);
+    // 날짜와 월을 서로 다르게 골라도 각각 필요한 기록이 조회되도록 전체 검색 경계를 계산합니다.
+    const rangeStart = dayStart < monthStart ? dayStart : monthStart;
+    const rangeEnd = dayEnd > monthEnd ? dayEnd : monthEnd;
+
+    // 전체 누계의 원본은 users이며, 기록 합계로 이를 대체하지 않습니다.
+    const users = await query('SELECT COALESCE(total_study_time, 0) AS total_seconds FROM users WHERE id = ?', [userId]);
+    if (!users.length) return null;
+    // 완료되고 과목이 저장된 본인 기록만 합산하며, 휴식이 경과 시간보다 크더라도 음수가 되지 않습니다.
+    const subjects = await query(`SELECT subjects.id AS subject_id, subjects.subject_name, subjects.subject_color,
+            SUM(CASE WHEN records.start_time >= ? AND records.start_time < ? THEN
+                GREATEST(0, TIMESTAMPDIFF(SECOND, records.start_time, records.end_time) - records.rest_time)
+                ELSE 0 END) AS daily_seconds,
+            SUM(CASE WHEN records.start_time >= ? AND records.start_time < ? THEN
+                GREATEST(0, TIMESTAMPDIFF(SECOND, records.start_time, records.end_time) - records.rest_time)
+                ELSE 0 END) AS monthly_seconds
+        FROM study_record AS records
+        INNER JOIN user_subjects AS subjects ON subjects.id = records.subject_id
+            AND subjects.user_num_id = records.user_num_id
+        WHERE records.user_num_id = ? AND records.end_time IS NOT NULL
+            AND records.end_time > records.start_time AND records.start_time >= ? AND records.start_time < ?
+        GROUP BY subjects.id, subjects.subject_name, subjects.subject_color`,
+    [dayStart, dayEnd, monthStart, monthEnd, userId, rangeStart, rangeEnd].map(
+        value => value instanceof Date ? toDatabaseDateTime(value) : value,
+    ));
+
+    // 각 기간의 양수 과목만 내려보내 원그래프 분모와 화면 합계가 동일하도록 만듭니다.
+    function summarize(field) {
+        // 공부 시간이 많은 과목부터 표시하고, 초 단위 합계를 계산합니다.
+        const items = subjects.map(subject => ({
+            subject_id: subject.subject_id,
+            subject_name: subject.subject_name,
+            subject_color: subject.subject_color,
+            seconds: Number(subject[field]),
+        })).filter(subject => subject.seconds > 0).sort((left, right) => right.seconds - left.seconds);
+        return { seconds: items.reduce((total, subject) => total + subject.seconds, 0), subjects: items };
+    }
+    return { total_seconds: Number(users[0].total_seconds), date, month,
+        daily: summarize('daily_seconds'), monthly: summarize('monthly_seconds') };
+}
+
 // 조회 구간과 겹치는 완료 기록 및 과목 정보를 한 쿼리에서 가져옵니다.
 // end_time이 NULL인 기록은 아직 진행 중이므로 결과에서 제외합니다.
 async function getStudyRecords(userId, from, to) {
@@ -443,6 +530,7 @@ function deleteExpiredSessions(callback) {
 
 // 라우트와 MySQLSessionStore가 사용할 DB 동작만 공개합니다.
 module.exports = {
+    getStudyRankings, getStudyStats,
     getStudyRecords, getUserSubjects, createUserSubject, createActiveStudyRecord,
     getActiveStudyRecord, setStudyRecordPaused, stopActiveStudyRecord, addStudyRecordRestTime,
     finishActiveStudyRecord, deleteStudyRecord, shortenStudyRecordEndTime, deleteActiveStudyRecord,

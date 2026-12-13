@@ -25,6 +25,12 @@ const router = createRouter({
       component: () => import('../views/RecordView.vue'),
     },
     {
+      path: '/stats',
+      name: 'stats',
+      // 통계 메뉴로 이동할 때만 StatsView를 읽어 초기 로딩 용량을 줄입니다.
+      component: () => import('../views/StatsView.vue'),
+    },
+    {
       path: '/plan',
       name: 'plan',
       component: () => import('../views/PlanView.vue'),
