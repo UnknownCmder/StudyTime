@@ -82,14 +82,31 @@ function getUtcStudyPeriods(value) {
     };
 }
 
+function utcDateKey(value = new Date()) {
+    return `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, '0')}-${String(value.getUTCDate()).padStart(2, '0')}`;
+}
+
+function utcMonthKey(value = new Date()) {
+    return `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, '0')}-01`;
+}
+
+// DB의 UTC 날짜/월이 바뀐 랭킹 행을 초기화합니다. 서버 시작 시와 주기 작업에서 호출합니다.
+async function resetExpiredRankTimes() {
+    return execute(`UPDATE rank_time SET
+            daily_time = IF(recorded_date IS NULL OR recorded_date < UTC_DATE(), 0, daily_time),
+            monthly_time = IF(recorded_date IS NULL
+                OR DATE_FORMAT(recorded_date, '%Y-%m') <> DATE_FORMAT(UTC_DATE(), '%Y-%m'), 0, monthly_time),
+            recorded_date = UTC_DATE()
+        WHERE recorded_date IS NULL OR recorded_date < UTC_DATE()`);
+}
+
 // 완료·삭제·수정된 기록 1건의 공부 초만 과목 및 사용자 누계에 반영합니다.
 async function applyStudyTimeDelta(connection, userId, subjectId, startTime, period, deltaSeconds) {
     if (!deltaSeconds) return;
     const start = databaseDateTimeToDate(startTime);
-    const dailyDelta = start >= period.dayStart && start < period.dayEnd ? deltaSeconds : 0;
-    const monthlyDelta = start >= period.monthStart && start < period.monthEnd ? deltaSeconds : 0;
+    const dailyDelta = utcDateKey(start) === utcDateKey() ? deltaSeconds : 0;
+    const monthlyDelta = utcMonthKey(start) === utcMonthKey() ? deltaSeconds : 0;
     const yearlyDelta = start >= period.yearStart && start < period.yearEnd ? deltaSeconds : 0;
-    const yearMonth = `${start.getUTCFullYear()}-${String(start.getUTCMonth() + 1).padStart(2, '0')}-01`;
 
     await connection.execute(`UPDATE user_subjects SET
             daily_study_time = GREATEST(0, daily_study_time + ?),
@@ -103,21 +120,23 @@ async function applyStudyTimeDelta(connection, userId, subjectId, startTime, per
             total_study_time = GREATEST(0, COALESCE(total_study_time, 0) + ?)
         WHERE id = ?`, [deltaSeconds, userId]);
 
-    // 사용자 합계 테이블에는 월별 행을 저장하고, 그 달의 첫 날짜로 행을 구분합니다.
-    const [totalRows] = await connection.execute(`SELECT id FROM user_total_study_time
-        WHERE user_num_id = ? AND year_month_01 = ? FOR UPDATE`, [userId, yearMonth]);
-    if (totalRows.length) {
-        await connection.execute(`UPDATE user_total_study_time SET
-                daily_time = GREATEST(0, daily_time + ?),
-                monthly_time = GREATEST(0, monthly_time + ?),
-                yearly_time = GREATEST(0, yearly_time + ?)
-            WHERE user_num_id = ? AND year_month_01 = ?`,
-        [dailyDelta, monthlyDelta, yearlyDelta, userId, yearMonth]);
+    // 일일·월간 랭킹 누계를 rank_time 행에 반영합니다.
+    const today = utcDateKey();
+    const [rankRows] = await connection.execute(`SELECT id, recorded_date FROM rank_time
+        WHERE user_num_id = ? ORDER BY id LIMIT 1 FOR UPDATE`, [userId]);
+    if (rankRows.length) {
+        const rankRow = rankRows[0];
+        await connection.execute(`UPDATE rank_time SET
+                daily_time = GREATEST(0, IF(recorded_date IS NULL OR recorded_date < ?, 0, daily_time) + ?),
+                monthly_time = GREATEST(0, IF(recorded_date IS NULL
+                    OR DATE_FORMAT(recorded_date, '%Y-%m') <> DATE_FORMAT(?, '%Y-%m'), 0, monthly_time) + ?),
+                recorded_date = ?
+            WHERE id = ? AND user_num_id = ?`,
+        [today, dailyDelta, today, monthlyDelta, today, rankRow.id, userId]);
     } else if (deltaSeconds > 0) {
-        await connection.execute(`INSERT INTO user_total_study_time
-                (user_num_id, daily_time, monthly_time, yearly_time, year_month_01)
-            VALUES (?, ?, ?, ?, ?)`,
-        [userId, dailyDelta, monthlyDelta, yearlyDelta, yearMonth]);
+        await connection.execute(`INSERT INTO rank_time
+                (user_num_id, daily_time, monthly_time, recorded_date)
+            VALUES (?, ?, ?, ?)`, [userId, dailyDelta, monthlyDelta, today]);
     }
 }
 
@@ -427,5 +446,5 @@ module.exports = {
     getStudyRecords, getUserSubjects, createUserSubject, createActiveStudyRecord,
     getActiveStudyRecord, setStudyRecordPaused, stopActiveStudyRecord, addStudyRecordRestTime,
     finishActiveStudyRecord, deleteStudyRecord, shortenStudyRecordEndTime, deleteActiveStudyRecord,
-    getSession, setSession, deleteSession, touchSession, deleteExpiredSessions,
+    resetExpiredRankTimes, getSession, setSession, deleteSession, touchSession, deleteExpiredSessions,
 };

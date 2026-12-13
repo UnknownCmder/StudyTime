@@ -7,6 +7,7 @@ const path = require('path')
 dotenv.config({ path: path.join(__dirname, '.env') }); //환경 변수 로드
 // DB 모듈이 환경 변수로 연결 풀을 구성하므로 .env 로딩 뒤에 불러옵니다.
 const { pool } = require('./database/connectDB')
+const { resetExpiredRankTimes } = require('./database/db')
 const sessionMiddleware = require('./session')()
 
 const port = process.env.PORT || 8080
@@ -37,7 +38,21 @@ app.use('/', index);
 // 테이블이나 컬럼은 생성하지 않고, 설정한 MySQL 서버/DB에 연결할 수 있는지만 확인합니다.
 // 접속 설정이 틀리거나 DB가 꺼져 있으면 HTTP 서버를 열지 않고 오류를 표시합니다.
 pool.query('SELECT 1')
-    .then(() => {
+    .then(async () => {
+        try {
+            await resetExpiredRankTimes()
+            // 자정 경계에서 최대 1분 안에 일간·월간 누계를 초기화합니다.
+            setInterval(() => {
+                resetExpiredRankTimes().catch((error) => {
+                    console.error('Failed to reset rank times:', error.message)
+                })
+            }, 60_000)
+        } catch (error) {
+            console.error('Failed to initialize rank times:', error.message)
+            await pool.end()
+            process.exitCode = 1
+            return
+        }
         // DB 연결 확인에 성공한 경우 API 요청을 받기 시작합니다.
         app.listen(port, () => {
             console.log(`Server is running on http://localhost:${port}`)

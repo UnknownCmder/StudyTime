@@ -56,6 +56,27 @@ CREATE TABLE `email_verification` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `rank_time`
+--
+
+DROP TABLE IF EXISTS `rank_time`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `rank_time` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `user_num_id` int unsigned NOT NULL,
+  `daily_time` int NOT NULL DEFAULT '0',
+  `monthly_time` int NOT NULL DEFAULT '0',
+  `recorded_date` date DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_total_daily` (`daily_time`),
+  KEY `idx_total_monthly` (`monthly_time`),
+  KEY `idx_total_study_time` (`user_num_id`),
+  CONSTRAINT `fk_total_time_user` FOREIGN KEY (`user_num_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `sessions`
 --
 
@@ -92,7 +113,7 @@ CREATE TABLE `study_record` (
   KEY `fk_record_subject` (`subject_id`),
   CONSTRAINT `fk_record_subject` FOREIGN KEY (`subject_id`) REFERENCES `user_subjects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_record_user` FOREIGN KEY (`user_num_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=24 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=25 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -115,30 +136,6 @@ CREATE TABLE `user_subjects` (
   UNIQUE KEY `uq_user_subject_name` (`user_num_id`,`subject_name`),
   CONSTRAINT `fk_subject_user` FOREIGN KEY (`user_num_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Table structure for table `user_total_study_time`
---
-
-DROP TABLE IF EXISTS `user_total_study_time`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `user_total_study_time` (
-  `id` int unsigned NOT NULL AUTO_INCREMENT,
-  `user_num_id` int unsigned NOT NULL,
-  `daily_time` int NOT NULL DEFAULT '0',
-  `monthly_time` int NOT NULL DEFAULT '0',
-  `yearly_time` int NOT NULL DEFAULT '0',
-  `year_month_01` date DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_user_total_study_time_month` (`user_num_id`,`year_month_01`),
-  KEY `idx_total_daily` (`daily_time`),
-  KEY `idx_total_monthly` (`monthly_time`),
-  KEY `idx_total_yearly` (`yearly_time`),
-  KEY `idx_total_study_time` (`user_num_id`,`year_month_01`),
-  CONSTRAINT `fk_total_time_user` FOREIGN KEY (`user_num_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -193,4 +190,4 @@ CREATE TABLE `weekly_study_plan` (
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-12-13 16:02:58
+-- Dump completed on 2026-12-13 16:48:59
