@@ -89,6 +89,7 @@ async function applyStudyTimeDelta(connection, userId, subjectId, startTime, per
     const dailyDelta = start >= period.dayStart && start < period.dayEnd ? deltaSeconds : 0;
     const monthlyDelta = start >= period.monthStart && start < period.monthEnd ? deltaSeconds : 0;
     const yearlyDelta = start >= period.yearStart && start < period.yearEnd ? deltaSeconds : 0;
+    const yearMonth = `${start.getUTCFullYear()}-${String(start.getUTCMonth() + 1).padStart(2, '0')}-01`;
 
     await connection.execute(`UPDATE user_subjects SET
             daily_study_time = GREATEST(0, daily_study_time + ?),
@@ -98,22 +99,25 @@ async function applyStudyTimeDelta(connection, userId, subjectId, startTime, per
         WHERE id = ? AND user_num_id = ?`,
     [dailyDelta, monthlyDelta, yearlyDelta, deltaSeconds, subjectId, userId]);
 
-    // 사용자의 일·월·년 누계는 해당 기록의 시작일/월/년에만 적용합니다.
+    await connection.execute(`UPDATE users SET
+            total_study_time = GREATEST(0, COALESCE(total_study_time, 0) + ?)
+        WHERE id = ?`, [deltaSeconds, userId]);
+
+    // 사용자 합계 테이블에는 월별 행을 저장하고, 그 달의 첫 날짜로 행을 구분합니다.
     const [totalRows] = await connection.execute(`SELECT id FROM user_total_study_time
-        WHERE user_num_id = ? ORDER BY id LIMIT 1 FOR UPDATE`, [userId]);
+        WHERE user_num_id = ? AND year_month_01 = ? FOR UPDATE`, [userId, yearMonth]);
     if (totalRows.length) {
         await connection.execute(`UPDATE user_total_study_time SET
                 daily_time = GREATEST(0, daily_time + ?),
                 monthly_time = GREATEST(0, monthly_time + ?),
-                yearly_time = GREATEST(0, yearly_time + ?),
-                total_study_time = GREATEST(0, total_study_time + ?)
-            WHERE user_num_id = ?`,
-        [dailyDelta, monthlyDelta, yearlyDelta, deltaSeconds, userId]);
+                yearly_time = GREATEST(0, yearly_time + ?)
+            WHERE user_num_id = ? AND year_month_01 = ?`,
+        [dailyDelta, monthlyDelta, yearlyDelta, userId, yearMonth]);
     } else if (deltaSeconds > 0) {
         await connection.execute(`INSERT INTO user_total_study_time
-                (user_num_id, daily_time, monthly_time, yearly_time, total_study_time)
+                (user_num_id, daily_time, monthly_time, yearly_time, year_month_01)
             VALUES (?, ?, ?, ?, ?)`,
-        [userId, dailyDelta, monthlyDelta, yearlyDelta, deltaSeconds]);
+        [userId, dailyDelta, monthlyDelta, yearlyDelta, yearMonth]);
     }
 }
 

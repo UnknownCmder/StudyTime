@@ -34,7 +34,7 @@ CREATE TABLE `daily_study_plan` (
   KEY `fk_daily_plan_subject` (`subject_id`),
   CONSTRAINT `fk_daily_plan_subject` FOREIGN KEY (`subject_id`) REFERENCES `user_subjects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_daily_plan_user` FOREIGN KEY (`user_num_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -92,7 +92,7 @@ CREATE TABLE `study_record` (
   KEY `fk_record_subject` (`subject_id`),
   CONSTRAINT `fk_record_subject` FOREIGN KEY (`subject_id`) REFERENCES `user_subjects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_record_user` FOREIGN KEY (`user_num_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=24 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -114,7 +114,7 @@ CREATE TABLE `user_subjects` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_user_subject_name` (`user_num_id`,`subject_name`),
   CONSTRAINT `fk_subject_user` FOREIGN KEY (`user_num_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -130,14 +130,15 @@ CREATE TABLE `user_total_study_time` (
   `daily_time` int NOT NULL DEFAULT '0',
   `monthly_time` int NOT NULL DEFAULT '0',
   `yearly_time` int NOT NULL DEFAULT '0',
-  `total_study_time` int NOT NULL DEFAULT '0',
+  `year_month_01` date DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `user_num_id` (`user_num_id`),
+  UNIQUE KEY `uq_user_total_study_time_month` (`user_num_id`,`year_month_01`),
   KEY `idx_total_daily` (`daily_time`),
   KEY `idx_total_monthly` (`monthly_time`),
   KEY `idx_total_yearly` (`yearly_time`),
+  KEY `idx_total_study_time` (`user_num_id`,`year_month_01`),
   CONSTRAINT `fk_total_time_user` FOREIGN KEY (`user_num_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -152,9 +153,12 @@ CREATE TABLE `users` (
   `user_text_id` varchar(20) NOT NULL,
   `hashed_pw` varchar(300) NOT NULL,
   `email` varchar(320) NOT NULL,
+  `total_study_time` int DEFAULT NULL,
+  `last_signin` date DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `user_text_id` (`user_text_id`),
-  UNIQUE KEY `email` (`email`)
+  UNIQUE KEY `email` (`email`),
+  KEY `idx_last_signin` (`last_signin`)
 ) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -177,7 +181,7 @@ CREATE TABLE `weekly_study_plan` (
   KEY `fk_weekly_plan_subject` (`subject_id`),
   CONSTRAINT `fk_weekly_plan_subject` FOREIGN KEY (`subject_id`) REFERENCES `user_subjects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_weekly_plan_user` FOREIGN KEY (`user_num_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
@@ -189,4 +193,4 @@ CREATE TABLE `weekly_study_plan` (
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-11-08 20:43:21
+-- Dump completed on 2026-12-13 16:02:58
