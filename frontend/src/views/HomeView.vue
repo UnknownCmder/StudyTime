@@ -3,14 +3,9 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
 import { formatStudyTime } from '../utils/studyTime'
-import { demoUserId, getDemoRankings, isStudyDemo } from '../utils/studyDemo'
-// [DB 전환] 이 파일의 데모 참조를 아래 안내대로 교체한 뒤 위 import 한 줄을 삭제합니다. 추가 import는 없습니다.
 import '../assets/studyDashboard.css'
 
-const { currentUserId: sessionUserId } = useAuth() // 실제 서버 모드에서 세션 소유자를 식별합니다.
-const currentUserId = computed(() => isStudyDemo ? demoUserId : sessionUserId.value) // '나'를 표시할 사용자 번호입니다.
-// [DB 전환] 위의 sessionUserId와 currentUserId 선언 두 줄을 다음 한 줄로 교체합니다.
-// const { currentUserId } = useAuth() // 로그인 세션의 사용자 ID로 순위표에서 내 행을 찾습니다.
+const { currentUserId } = useAuth() // 로그인 세션의 사용자 ID로 순위표에서 내 행을 찾습니다.
 const rankings = ref(null) // API가 반환한 기준 날짜와 일별·월별 순위 목록입니다.
 const isLoading = ref(true) // 최초 조회 및 새로고침 중임을 표시합니다.
 const loadError = ref('') // 조회 실패 시 재시도 안내와 함께 표시할 메시지입니다.
@@ -35,16 +30,6 @@ const sections = computed(() => [ // 두 순위표를 독립된 카드로 렌더
 
 // 공개 순위 API를 조회합니다. 빠른 재조회로 이전 응답이 최신 순위를 덮어쓰지 않도록 취소합니다.
 async function loadRankings() {
-  // 배열 모드의 순위는 네트워크 요청 없이 즉시 계산합니다.
-  if (isStudyDemo) {
-    rankings.value = getDemoRankings()
-    isLoading.value = false
-    return
-  }
-  // [DB 전환] 위 if (isStudyDemo) 블록 전체를 삭제합니다. 대체 코드는 아래 try 안에 이미 있습니다.
-  // const response = await fetch('/api/studyStats/rankings', { signal: request.signal })
-  // 이 호출은 backend/database/db.js의 getStudyRankings() 결과를 받습니다. 중복으로 붙여 넣지 마세요.
-  // 페이지 이동은 getRankingPage()가 이 응답을 10명씩 나누므로 위의 페이지 계산 코드는 그대로 둡니다.
   controller?.abort()
   const request = new AbortController() // 이번 호출에만 연결된 취소 신호입니다.
   controller = request
@@ -72,10 +57,7 @@ onUnmounted(() => controller?.abort())
     <header class="study-heading">
       <div>
         <h1 id="home-title">함께 쌓는 공부 시간</h1>
-        <p class="study-description">{{ isStudyDemo ? '예시 배열로 계산한 일별·월별 순위입니다.' : '오늘과 이번 달, 차곡차곡 쌓인 공부 시간을 확인해 보세요.' }}</p>
-        <!-- [DB 전환] 위 p 요소를 다음 줄로 교체합니다.
         <p class="study-description">오늘과 이번 달, 차곡차곡 쌓인 공부 시간을 확인해 보세요.</p>
-        -->
       </div>
       <RouterLink class="study-action" to="/stats">내 공부 통계 보기 →</RouterLink>
     </header>
