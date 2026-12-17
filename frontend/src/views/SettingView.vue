@@ -2,12 +2,14 @@
 import { onMounted, ref } from 'vue'
 
 const profile = ref({
-  displayName: 'StudyTime 사용자',
+  displayName: localStorage.getItem('studytime_profile_name') || 'StudyTime 사용자',
   userId: 'study_user',
   email: 'study@example.com',
 })
 
+const draftProfileName = ref(profile.value.displayName)
 const profileImage = ref(localStorage.getItem('studytime_profile_image') || '')
+const draftProfileImage = ref(profileImage.value)
 const profileImageError = ref('')
 const themeMode = ref(localStorage.getItem('studytime_theme') === 'light' ? 'light' : 'dark')
 
@@ -179,10 +181,14 @@ function setDefaultSubject(subjectId) {
 onMounted(loadSubjects)
 
 function openEditProfile() {
+  draftProfileName.value = profile.value.displayName
+  draftProfileImage.value = profileImage.value
   editProfileDialog.value?.showModal()
 }
 
 function closeEditProfile() {
+  draftProfileName.value = profile.value.displayName
+  draftProfileImage.value = profileImage.value
   profileImageError.value = ''
   editProfileDialog.value?.close()
 }
@@ -205,7 +211,7 @@ function handleProfileImage(event) {
 
   const reader = new FileReader()
   reader.onload = () => {
-    profileImage.value = String(reader.result)
+    draftProfileImage.value = String(reader.result)
     profileImageError.value = ''
   }
   reader.onerror = () => {
@@ -215,8 +221,7 @@ function handleProfileImage(event) {
 }
 
 function removeProfileImage() {
-  profileImage.value = ''
-  localStorage.removeItem('studytime_profile_image')
+  draftProfileImage.value = ''
   profileImageError.value = ''
 }
 
@@ -227,8 +232,19 @@ function setTheme(mode) {
 }
 
 function saveProfile() {
+  const displayName = draftProfileName.value.trim()
+  if (!displayName) {
+    profileImageError.value = '이름을 입력해주세요.'
+    return
+  }
+
+  profile.value.displayName = displayName
+  localStorage.setItem('studytime_profile_name', displayName)
+  profileImage.value = draftProfileImage.value
   if (profileImage.value) {
     localStorage.setItem('studytime_profile_image', profileImage.value)
+  } else {
+    localStorage.removeItem('studytime_profile_image')
   }
   closeEditProfile()
 }
@@ -435,8 +451,8 @@ function saveProfile() {
       </div>
 
       <div class="profile-image-editor">
-        <div class="profile-avatar dialog-avatar" :class="{ 'has-image': profileImage }">
-          <img v-if="profileImage" :src="profileImage" alt="선택한 프로필 사진 미리보기" />
+        <div class="profile-avatar dialog-avatar" :class="{ 'has-image': draftProfileImage }">
+          <img v-if="draftProfileImage" :src="draftProfileImage" alt="선택한 프로필 사진 미리보기" />
           <span v-else aria-hidden="true">{{ profile.displayName.charAt(0) }}</span>
         </div>
         <div class="profile-image-actions">
@@ -444,7 +460,7 @@ function saveProfile() {
             사진 선택
             <input type="file" accept="image/*" @change="handleProfileImage" />
           </label>
-          <button v-if="profileImage" class="text-button" type="button" @click="removeProfileImage">사진 제거</button>
+          <button v-if="draftProfileImage" class="text-button" type="button" @click="removeProfileImage">사진 제거</button>
         </div>
       </div>
 
@@ -452,7 +468,7 @@ function saveProfile() {
 
       <label class="field">
         <span>이름</span>
-        <input v-model="profile.displayName" type="text" maxlength="20" />
+        <input v-model="draftProfileName" type="text" maxlength="20" />
       </label>
 
       <label class="field">

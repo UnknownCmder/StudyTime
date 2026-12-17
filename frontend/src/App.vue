@@ -140,7 +140,10 @@ if (!isStudyDemo) onMounted(fetchLoginStatus)
 }
 
 #btnLogin {
+    appearance: none;
+    -webkit-appearance: none;
     border: none;
+    outline: none;
     color: var(--text-color);
     cursor: pointer;
     font: inherit;
@@ -149,7 +152,7 @@ if (!isStudyDemo) onMounted(fetchLoginStatus)
     border-radius: 4px;
     background-color: var(--surface-color);
     text-decoration: none;
-    transition: background-color 0.3s ease;
+    transition: none;
 }
 
 #btnLogin:hover {
