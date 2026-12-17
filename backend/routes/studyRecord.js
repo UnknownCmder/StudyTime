@@ -4,6 +4,8 @@ const {
     getStudyRecords,
     getUserSubjects,
     createUserSubject,
+    updateUserSubject,
+    deleteUserSubject,
     createActiveStudyRecord,
     getActiveStudyRecord,
     setStudyRecordPaused,
@@ -36,6 +38,52 @@ router.get('/subjects', async (req, res, next) => {
     if (!session) return;
     try {
         res.send(await getUserSubjects(session.userId));
+    } catch (error) {
+        next(error);
+    }
+});
+
+router.put('/subjects/:subjectId', async (req, res, next) => {
+    const session = requireSession(req, res);
+    if (!session) return;
+
+    const subjectId = Number(req.params.subjectId);
+    const { subject_name, subject_color } = req.body;
+    if (!Number.isInteger(subjectId) || subjectId < 1
+        || typeof subject_name !== 'string' || !subject_name.trim() || subject_name.trim().length > 20
+        || typeof subject_color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(subject_color)) {
+        res.status(400).send({ message: '올바른 과목명과 6자리 색상 코드를 입력해주세요.' });
+        return;
+    }
+
+    try {
+        const result = await updateUserSubject(session.userId, subjectId, subject_name.trim(), subject_color);
+        if (!result.found) return res.status(404).send({ message: '수정할 과목을 찾을 수 없습니다.' });
+        res.send({ updated: true, id: subjectId, subject_name: subject_name.trim(), subject_color });
+    } catch (error) {
+        if (error.code === 'ER_DUP_ENTRY') {
+            res.status(409).send({ message: '이미 등록된 과목 이름입니다.' });
+            return;
+        }
+        next(error);
+    }
+});
+
+router.delete('/subjects/:subjectId', async (req, res, next) => {
+    const session = requireSession(req, res);
+    if (!session) return;
+
+    const subjectId = Number(req.params.subjectId);
+    if (!Number.isInteger(subjectId) || subjectId < 1) {
+        res.status(400).send({ message: '올바른 과목을 선택해주세요.' });
+        return;
+    }
+
+    try {
+        const result = await deleteUserSubject(session.userId, subjectId);
+        if (!result.found) return res.status(404).send({ message: '삭제할 과목을 찾을 수 없습니다.' });
+        if (result.inUse) return res.status(409).send({ message: '기록 또는 계획에 사용 중인 과목은 삭제할 수 없습니다.' });
+        res.send({ deleted: true });
     } catch (error) {
         next(error);
     }

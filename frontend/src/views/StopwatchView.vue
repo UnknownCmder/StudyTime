@@ -119,8 +119,10 @@ async function loadSubjects() {
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(data.message || '과목 목록을 불러오지 못했습니다.')
   subjects.value = data
-  // 기록 팝업을 열 때마다 선택을 비워 사용자가 과목을 직접 지정하게 합니다.
-  selectedSubjectId.value = ''
+  // 설정 화면에서 저장한 기본 과목을 우선 선택합니다.
+  const defaultSubjectId = Number(localStorage.getItem('studytime_default_subject') || '')
+  const defaultSubject = data.find(subject => subject.id === defaultSubjectId)
+  selectedSubjectId.value = defaultSubject?.id || data[0]?.id || ''
 }
 
 async function beginStopwatch() {

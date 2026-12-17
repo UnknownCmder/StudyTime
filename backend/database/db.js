@@ -117,6 +117,59 @@ async function createUserSubject(userId, subjectName, subjectColor) {
     return { id: result.insertId, subject_name: subjectName, subject_color: subjectColor };
 }
 
+async function updateUserSubject(userId, subjectId, subjectName, subjectColor) {
+    const result = await execute(
+        'UPDATE user_subjects SET subject_name = ?, subject_color = ? WHERE id = ? AND user_num_id = ?',
+        [subjectName, subjectColor, subjectId, userId],
+    );
+    return { found: result.affectedRows > 0 };
+}
+
+async function deleteUserSubject(userId, subjectId) {
+    const connection = await pool.getConnection();
+    try {
+        await connection.beginTransaction();
+        const [subjects] = await connection.execute(
+            'SELECT id FROM user_subjects WHERE id = ? AND user_num_id = ? FOR UPDATE',
+            [subjectId, userId],
+        );
+        if (!subjects.length) {
+            await connection.rollback();
+            return { found: false, inUse: false };
+        }
+
+        const [records] = await connection.execute(
+            'SELECT id FROM study_record WHERE subject_id = ? AND user_num_id = ? LIMIT 1',
+            [subjectId, userId],
+        );
+        const [dailyPlans] = await connection.execute(
+            'SELECT id FROM daily_study_plan WHERE subject_id = ? AND user_num_id = ? LIMIT 1',
+            [subjectId, userId],
+        );
+        const [weeklyPlans] = await connection.execute(
+            'SELECT id FROM weekly_study_plan WHERE subject_id = ? AND user_num_id = ? LIMIT 1',
+            [subjectId, userId],
+        );
+        const plans = [...dailyPlans, ...weeklyPlans];
+        if (records.length || plans.length) {
+            await connection.rollback();
+            return { found: true, inUse: true };
+        }
+
+        await connection.execute(
+            'DELETE FROM user_subjects WHERE id = ? AND user_num_id = ?',
+            [subjectId, userId],
+        );
+        await connection.commit();
+        return { found: true, inUse: false };
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+}
+
 // 타이머 시작 시 미완료 기록을 만듭니다.
 // MySQL DATETIME에 0을 저장할 수 없어 완료/일시정지 여부는 NULL로 표현합니다.
 async function createActiveStudyRecord(userId) {
@@ -531,7 +584,7 @@ function deleteExpiredSessions(callback) {
 // 라우트와 MySQLSessionStore가 사용할 DB 동작만 공개합니다.
 module.exports = {
     getStudyRankings, getStudyStats,
-    getStudyRecords, getUserSubjects, createUserSubject, createActiveStudyRecord,
+    getStudyRecords, getUserSubjects, createUserSubject, updateUserSubject, deleteUserSubject, createActiveStudyRecord,
     getActiveStudyRecord, setStudyRecordPaused, stopActiveStudyRecord, addStudyRecordRestTime,
     finishActiveStudyRecord, deleteStudyRecord, shortenStudyRecordEndTime, deleteActiveStudyRecord,
     resetExpiredRankTimes, getSession, setSession, deleteSession, touchSession, deleteExpiredSessions,

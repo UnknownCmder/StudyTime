@@ -1,5 +1,8 @@
 import './assets/main.css'
 
+const savedTheme = localStorage.getItem('studytime_theme')
+document.documentElement.classList.toggle('light-mode', savedTheme === 'light')
+
 import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'

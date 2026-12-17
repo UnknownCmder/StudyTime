@@ -11,12 +11,12 @@ const sidebarList = [
     { name: '공부기록', path: '/record' },
     { name: '공부통계', path: '/stats' },
     { name: '공부계획', path: '/plan' },
-    { name: '설정', path: '/' },
+    { name: '설정', path: '/setting' },
 ]
 
 const isSidebarOpen = ref(true)
 // DB 없이 작동하는 예시 모드에서는 배열로 확인할 수 있는 두 화면만 메뉴에 표시합니다.
-const visibleMenu = isStudyDemo ? sidebarList.filter(item => ['홈', '공부통계'].includes(item.name)) : sidebarList
+const visibleMenu = isStudyDemo ? sidebarList.filter(item => ['홈', '공부통계', '설정'].includes(item.name)) : sidebarList
 // [DB 전환] 위 visibleMenu 선언을 다음 줄로 교체합니다.
 // const visibleMenu = sidebarList // 서버 모드에서는 전체 메뉴를 사이드바에 표시합니다.
 const sidebarRef = ref(null)
