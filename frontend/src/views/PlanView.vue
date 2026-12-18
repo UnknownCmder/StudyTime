@@ -906,7 +906,7 @@ onUnmounted(() => {
     color: var(--text-color);
 }
 
-/* 무지개 배경과 크기는 공통 rainbow-btn 규칙에서 적용합니다. */
+/* 테마에 맞는 윤곽선과 기본 버튼 스타일은 공통 규칙에서 적용합니다. */
 .arrow-button.rainbow-btn,
 .today-button.rainbow-btn,
 .add-button.rainbow-btn {

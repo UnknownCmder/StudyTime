@@ -772,7 +772,7 @@ function dayTotal(sessions) {
 
 .week.open .week-toggle.rainbow-btn {
   border-color: transparent;
-  color: #ffffff;
+  color: var(--text-color);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -784,14 +784,14 @@ function dayTotal(sessions) {
   .nav-btn.rainbow-btn:hover,
   .week-toggle.rainbow-btn:hover {
     border-color: transparent;
-    color: #ffffff;
+    color: var(--text-color);
   }
 }
 
 .nav-btn.rainbow-btn:active,
 .week-toggle.rainbow-btn:active {
   transform: scale(0.94);
-  filter: drop-shadow(0 0 8px #a855f7);
+  filter: brightness(0.96);
 }
 
 /* =========================================================

@@ -1,20 +1,21 @@
 :root { /* 다크 모드 */
     color-scheme: dark;
 
-    --bg-color: #2b2b2b;
-    --surface-color: #1e1e2e;
-    --text-color: #ffffff;
-    --primary-color: #6366f1;
+    --bg-color: #121212;
+    --surface-color: #1e1e1e;
+    --text-color: #e5e7eb;
+    --primary-color: #3b82f6;
 
-    --rainbow-btn-background:#171044;
-    --rainbow-btn-hover-background:#7029c4;
-    --rainbow-border-gradient: linear-gradient(90deg, #ff1744, #ff9100, #ffea00, #00e676, #00b0ff, #651fff, #ff1744);
+    --rainbow-btn-background: #1e1e1e;
+    --rainbow-btn-hover-background: #292929;
+    --rainbow-btn-hover-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+    --rainbow-border-gradient: linear-gradient(135deg, #64748b, #475569);
 
     /* 스톱워치와 플래너 패널에서 공유하는 다크 모드 배경 */
-    --stopwatch-shell-background: linear-gradient(145deg, #303743, #1e242d);
-    --stopwatch-shell-border: #475569;
+    --stopwatch-shell-background: linear-gradient(145deg, #292929, #1e1e1e);
+    --stopwatch-shell-border: #404040;
     --stopwatch-shell-text: #f8fafc;
-    --stopwatch-shell-shadow: 0 24px 55px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --stopwatch-shell-shadow: 0 24px 55px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 body {
@@ -37,9 +38,10 @@ button {
     --text-color: #111827;
     --primary-color: #4f46e5;
 
-    --rainbow-btn-background:#f1f5f9;
-    --rainbow-btn-hover-background:#7f8081;
-    --rainbow-border-gradient: linear-gradient(90deg, #ff1744, #ff9100, #ffea00, #00e676, #00b0ff, #651fff, #ff1744);
+    --rainbow-btn-background: #f1f5f9;
+    --rainbow-btn-hover-background: #e2e8f0;
+    --rainbow-btn-hover-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+    --rainbow-border-gradient: linear-gradient(135deg, #cbd5e1, #94a3b8);
 
     /* 라이트 모드에서는 흰색에 가까운 연회색 그라데이션을 사용합니다. */
     --stopwatch-shell-background: linear-gradient(145deg, #ffffff, #e9edf2);
@@ -49,29 +51,26 @@ button {
 }
 
 
-/* 버튼 바깥의 무지개 테두리 */
+/* 테마에 맞는 차분한 버튼 윤곽선 */
 button.rainbow-btn {
     position: relative;
     isolation: isolate;
     border: none;
-    border-radius: 14px;
-    padding: 3px;
+    border-radius: 12px;
+    padding: 2px;
 
     background: var(--rainbow-border-gradient);
-
-    background-size: 300% 300%;
-    animation: rainbow-flow 10s linear infinite;
     cursor: pointer;
-    transition: transform 0.16s ease, filter 0.2s ease;
+    transition: transform 0.16s ease, box-shadow 0.2s ease, filter 0.2s ease;
 }
 
-/* 버튼 내부 색 */
+/* 버튼 내부 표면 */
 button.rainbow-btn::before {
     content: "";
     position: absolute;
-    inset: 3px;
+    inset: 2px;
     background: var(--rainbow-btn-background);
-    border-radius: 11px;
+    border-radius: 10px;
     z-index: -1;
     transition: background 0.3s;
 }
@@ -94,14 +93,14 @@ button.rainbow-btn .inner {
     }
 
     button.rainbow-btn:hover {
-        transform: translateY(-2px);
-        filter: drop-shadow(0 0 8px #a855f7);
+            transform: translateY(-1px);
+            box-shadow: var(--rainbow-btn-hover-shadow);
     }
 }
 
 button.rainbow-btn:active:not(:disabled) {
-    transform: translateY(1px) scale(0.96);
-    filter: brightness(1.18) drop-shadow(0 0 10px #a855f7);
+        transform: translateY(1px) scale(0.98);
+        filter: brightness(0.96);
 }
 
 button.rainbow-btn:active:not(:disabled)::before {
@@ -109,14 +108,13 @@ button.rainbow-btn:active:not(:disabled)::before {
 }
 
 button.rainbow-btn:focus-visible {
-    outline: 2px solid #fff;
+    outline: 2px solid var(--text-color);
     outline-offset: 4px;
 }
 
 button.rainbow-btn:disabled {
     cursor: not-allowed;
     opacity: 0.6;
-    animation: none;
 }
 
 button.rainbow-btn:disabled:hover {
@@ -126,17 +124,6 @@ button.rainbow-btn:disabled:hover {
 
 @media (prefers-reduced-motion: reduce) {
     button.rainbow-btn {
-        animation: none;
         transition: none;
-    }
-}
-
-/* 무지개 애니메이션 */
-@keyframes rainbow-flow {
-    0% {
-        background-position: 0% 50%;
-    }
-    100% {
-        background-position: 300% 50%;
     }
 }

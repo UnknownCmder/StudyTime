@@ -911,15 +911,15 @@ function saveProfile() {
 }
 
 .dark-preview {
-  background: #2b2b2b;
+  background: #121212;
 }
 
 .dark-preview span {
-  background: #1e1e2e;
+  background: #1e1e1e;
 }
 
 .dark-preview span:last-child {
-  background: #303743;
+  background: #292929;
 }
 
 .light-preview {
