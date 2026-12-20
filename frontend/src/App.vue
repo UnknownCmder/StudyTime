@@ -103,7 +103,7 @@ if (!isStudyDemo) onMounted(fetchLoginStatus)
     padding: 0;
     box-sizing: border-box;
     color: var(--text-color);
-    font-family: 'Arial', sans-serif;
+    font-family: inherit;
   overflow: hidden; /* 스크롤바 관리 */
 
     display: grid;
@@ -118,9 +118,9 @@ if (!isStudyDemo) onMounted(fetchLoginStatus)
     grid-row: 1 / 2;
 
     display: flex;
-    background-color: var(--surface-color);
+    background-color: var(--sidebar-surface);
     color: var(--text-color);
-    border-bottom: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
+    border-bottom: 1px solid var(--border-color);
     align-items: center;
     justify-content: space-between;
     padding: 0 20px;
@@ -147,7 +147,7 @@ if (!isStudyDemo) onMounted(fetchLoginStatus)
     font-weight: bold;
     padding: 8px 15px;
     border-radius: 4px;
-    background-color: var(--surface-color);
+    background-color: var(--bg-color);
     text-decoration: none;
     transition: background-color 0.3s ease;
 }
@@ -182,8 +182,8 @@ if (!isStudyDemo) onMounted(fetchLoginStatus)
     grid-column: 1 / 2;
     grid-row: 2 / 3;
     height: 100%;
-    background-color: var(--surface-color);
-    border-right: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
+    background-color: var(--sidebar-surface);
+    border-right: 1px solid var(--border-color);
     transition: transform 0.3s ease; /* 부드러운 이동 효과 */
     overflow-y: auto;
     
@@ -203,12 +203,18 @@ if (!isStudyDemo) onMounted(fetchLoginStatus)
     text-decoration: none;
     color: var(--text-color);
     font-weight: bold;
-    border-bottom: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
+    border-bottom: 1px solid var(--border-color);
 }
 
 .menu-list li a:hover {
     color: var(--text-color);
-    background-color: var(--bg-color);
+    background-color: var(--surface-soft);
+}
+
+.menu-list li a.router-link-active,
+.menu-list li a.router-link-active:hover {
+    color: #ffffff;
+    background: var(--sidebar-gradient);
 }
 
 /* --- 메인 콘텐츠 스타일 --- */

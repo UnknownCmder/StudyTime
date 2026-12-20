@@ -1,142 +1,218 @@
-:root { /* 다크 모드 */
-    color-scheme: dark;
-
-    --bg-color: #2b2b2b;
-    --surface-color: #1e1e2e;
-    --text-color: #ffffff;
-    --primary-color: #6366f1;
-
-    --rainbow-btn-background:#171044;
-    --rainbow-btn-hover-background:#7029c4;
-    --rainbow-border-gradient: linear-gradient(90deg, #ff1744, #ff9100, #ffea00, #00e676, #00b0ff, #651fff, #ff1744);
-
-    /* 스톱워치와 플래너 패널에서 공유하는 다크 모드 배경 */
-    --stopwatch-shell-background: linear-gradient(145deg, #303743, #1e242d);
-    --stopwatch-shell-border: #475569;
-    --stopwatch-shell-text: #f8fafc;
-    --stopwatch-shell-shadow: 0 24px 55px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+/* StudyTime glass system. Theme mode and accent are selected in Settings. */
+:root,
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --bg-color: #111827;
+  --bg-gradient: radial-gradient(ellipse at 15% 10%, color-mix(in srgb, var(--primary-color) 22%, transparent), transparent 42%), linear-gradient(145deg, #111827, #172033 55%, #101827);
+  --surface-color: rgba(31, 41, 59, 0.68);
+  --surface-raised: rgba(45, 57, 78, 0.72);
+  --surface-soft: rgba(255, 255, 255, 0.055);
+  --text-color: #f3f6fc;
+  --muted-color: #aab6c9;
+  --calendar-time-color: #f3f6fc;
+  --sidebar-surface: var(--bg-color);
+  --stopwatch-panel-background: linear-gradient(145deg, #303a4e, #182132);
+  --stopwatch-timer-surface: #1f2937;
+  --calendar-surface: #1f2937;
+  --calendar-cell-background: transparent;
+  --calendar-cell-hover: rgba(255, 255, 255, 0.06);
+  --calendar-cell-today: rgba(255, 255, 255, 0.09);
+  --plan-card-surface: #1f2937;
+  --ppt-accent-blue: #5b8def;
+  --ppt-soft-blue: #afc6f6;
+  --ppt-border-blue: #e1eafc;
+  --ppt-pale-blue: #f5f8ff;
+  --danger-color: #e25c5c;
+  --primary-color: #4365a9;
+  --primary-strong: #4365a9;
+  --accent-light: #94b5f5;
+  --primary-contrast: #fff;
+  --accent-soft: rgba(109, 143, 224, 0.18);
+  --theme-fill-soft: color-mix(in srgb, var(--primary-color) 18%, #1f2937);
+  --border-color: rgba(205, 220, 255, 0.16);
+  --glass-shadow: 0 18px 48px rgba(3, 8, 20, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --input-bg: rgba(10, 16, 28, 0.45);
+  --rainbow-btn-background: var(--primary-color);
+  --rainbow-btn-hover-background: var(--primary-strong);
+  --rainbow-border-gradient: var(--primary-color);
+  --ppt-gradient-90-soft: linear-gradient(90deg, #5b8def 0%, #94b5f5 100%);
+  --ppt-gradient-90: linear-gradient(90deg, #5b8def 0%, #4365a9 100%);
+  --plan-gradient: linear-gradient(45deg, #5b8def 0%, #94b5f5 100%);
+  --sidebar-gradient: linear-gradient(76.82745deg, #5b8def 0%, #94b5f5 100%);
+  --stopwatch-shell-background: linear-gradient(145deg, color-mix(in srgb, var(--primary-color) 14%, #303a4e), color-mix(in srgb, var(--primary-color) 8%, #182132));
+  --stopwatch-timer-surface: #1f2937;
+  --stopwatch-shell-border: rgba(205, 220, 255, 0.16);
+  --stopwatch-shell-text: var(--text-color);
+  --stopwatch-shell-shadow: var(--glass-shadow);
+  --stopwatch-number-gradient: linear-gradient(90deg, var(--primary-color), var(--accent-light));
+  --stopwatch-button-gradient: linear-gradient(72.3777deg, var(--primary-color), var(--accent-light));
+  --accent-border: rgba(205, 220, 255, 0.2);
+  --theme-action-gradient: linear-gradient(77.5925833333deg, var(--primary-color), var(--accent-light));
 }
 
+:root[data-mode="light"] {
+  color-scheme: light;
+  --bg-color: var(--ppt-white);
+  --bg-gradient: #ffffff;
+  --surface-color: var(--ppt-glass-surface);
+  --surface-raised: var(--ppt-glass-white);
+  --surface-soft: #eaf0fd;
+  --text-color: var(--ppt-ink);
+  --muted-color: var(--ppt-muted);
+  --calendar-time-color: var(--ppt-muted);
+  --sidebar-surface: color-mix(in srgb, var(--primary-color) 10%, #ffffff);
+  --stopwatch-panel-background: var(--stopwatch-shell-background);
+  --calendar-surface: var(--stopwatch-shell-background);
+  --calendar-cell-background: transparent;
+  --calendar-cell-hover: var(--theme-fill-soft);
+  --calendar-cell-today: var(--theme-fill-soft);
+  --plan-card-surface: var(--stopwatch-shell-background);
+  --ppt-accent-blue: var(--ppt-accent);
+  --danger-color: var(--ppt-danger);
+  --primary-color: var(--ppt-primary-blue);
+  --primary-strong: var(--ppt-primary-blue);
+  --primary-contrast: #fff;
+  --accent-soft: rgba(225, 234, 252, 0.72);
+  --theme-fill-soft: color-mix(in srgb, var(--primary-color) 12%, #ffffff);
+  --border-color: color-mix(in srgb, var(--primary-color) 22%, #ffffff);
+  --glass-shadow: 0 8px 28px var(--ppt-shadow);
+  --input-bg: rgba(255, 255, 255, 0.75);
+  --rainbow-btn-background: var(--ppt-gradient-cta);
+  --rainbow-btn-hover-background: var(--ppt-gradient-cta);
+  --rainbow-border-gradient: var(--ppt-gradient-cta);
+  --ppt-gradient-45: linear-gradient(45deg, var(--ppt-accent), var(--ppt-gradient-end));
+  --ppt-gradient-76-82745: linear-gradient(76.82745deg, var(--ppt-accent), var(--ppt-gradient-end));
+  --ppt-gradient-77-59258: linear-gradient(77.5925833333deg, var(--ppt-accent), var(--ppt-gradient-end));
+  --ppt-gradient-87-54597: linear-gradient(87.5459666667deg, var(--ppt-accent), var(--ppt-gradient-end));
+  --ppt-gradient-75-96375: linear-gradient(75.96375deg, var(--ppt-accent), var(--ppt-gradient-end));
+  --ppt-gradient-90: linear-gradient(90deg, var(--ppt-accent), var(--ppt-primary-blue));
+  --ppt-gradient-90-soft: linear-gradient(90deg, var(--ppt-accent), var(--ppt-gradient-end));
+  --ppt-gradient-72-3777: linear-gradient(72.3777deg, var(--ppt-accent), var(--ppt-gradient-end));
+  --ppt-gradient-74-57783: linear-gradient(74.5778333333deg, var(--ppt-accent), var(--ppt-gradient-end));
+  --ppt-gradient-39-31202: linear-gradient(39.3120166667deg, var(--ppt-accent), var(--ppt-gradient-end));
+  --plan-gradient: var(--ppt-gradient-45);
+  --sidebar-gradient: var(--ppt-gradient-76-82745);
+  --ppt-gradient-cta: linear-gradient(77.5925833333deg, #5b8def 0%, #94b5f5 100%);
+  --stopwatch-shell-background: color-mix(in srgb, var(--primary-color) 3%, #fff);
+  --stopwatch-timer-surface: color-mix(in srgb, var(--primary-color) 12%, #ffffff);
+  --stopwatch-shell-border: color-mix(in srgb, var(--primary-color) 28%, #ffffff);
+  --stopwatch-shell-text: var(--text-color);
+  --stopwatch-shell-shadow: 0 8px 28px color-mix(in srgb, var(--primary-color) 13%, transparent);
+  --stopwatch-number-gradient: linear-gradient(90deg, var(--primary-color), var(--accent-light));
+  --stopwatch-button-gradient: linear-gradient(72.3777deg, var(--primary-color), var(--accent-light));
+  --accent-border: color-mix(in srgb, var(--primary-color) 38%, #fff);
+  --theme-action-gradient: linear-gradient(77.5925833333deg, var(--primary-color), var(--accent-light));
+}
+
+:root[data-accent="blue"] { --primary-color:#4365a9; --primary-strong:#4365a9; --accent-light:#94b5f5; --accent-soft:rgba(225,234,252,.72); }
+:root[data-accent="green"] { --primary-color:#25836e; --primary-strong:#176a58; --accent-light:#74bba6; --accent-soft:rgba(37,131,110,.14); --plan-gradient:linear-gradient(45deg,#25836e,#74bba6); --sidebar-gradient:linear-gradient(76.82745deg,#25836e,#74bba6); }
+:root[data-accent="purple"] { --primary-color:#7652b8; --primary-strong:#604099; --accent-light:#aa91d8; --accent-soft:rgba(118,82,184,.14); --plan-gradient:linear-gradient(45deg,#7652b8,#aa91d8); --sidebar-gradient:linear-gradient(76.82745deg,#7652b8,#aa91d8); }
+:root[data-accent="orange"] { --primary-color:#c76a27; --primary-strong:#a65319; --accent-light:#e9a36e; --accent-soft:rgba(199,106,39,.14); --plan-gradient:linear-gradient(45deg,#c76a27,#e9a36e); --sidebar-gradient:linear-gradient(76.82745deg,#c76a27,#e9a36e); }
+:root[data-accent="red"] { --primary-color:#bd4d58; --primary-strong:#9d3843; --accent-light:#dc9299; --accent-soft:rgba(189,77,88,.14); --plan-gradient:linear-gradient(45deg,#bd4d58,#dc9299); --sidebar-gradient:linear-gradient(76.82745deg,#bd4d58,#dc9299); }
+
+:root[data-mode="dark"][data-accent="blue"] { --primary-color:#4365a9; --primary-strong:#4365a9; --accent-light:#94b5f5; --accent-soft:rgba(67,101,169,.3); }
+:root[data-mode="dark"][data-accent="green"] { --primary-color:#57c4a4; --primary-strong:#2e9b7d; --accent-light:#9be6d2; --accent-soft:rgba(87,196,164,.2); }
+:root[data-mode="dark"][data-accent="purple"] { --primary-color:#ad8ae8; --primary-strong:#825ec2; --accent-light:#d0bbf2; --accent-soft:rgba(173,138,232,.2); }
+:root[data-mode="dark"][data-accent="orange"] { --primary-color:#f2a263; --primary-strong:#d77a39; --accent-light:#f8c18f; --accent-soft:rgba(242,162,99,.2); }
+:root[data-mode="dark"][data-accent="red"] { --primary-color:#ef7e88; --primary-strong:#d35562; --accent-light:#f5afb5; --accent-soft:rgba(239,126,136,.2); }
+
+* { box-sizing: border-box; }
+html, body, #app { min-height: 100%; }
 body {
-    margin: 0;
-    background-color: var(--bg-color);
-    color: var(--text-color);
+  margin: 0;
+  background: var(--bg-gradient);
+  background-attachment: fixed;
+  color: var(--text-color);
+  font-family: "Segoe UI", "Malgun Gothic", sans-serif;
+  transition: background-color .25s ease, color .25s ease;
+}
+button, input, select, textarea { font: inherit; }
+button { color: var(--text-color); }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--primary-color);
+  outline-offset: 3px;
 }
 
-button {
-    background-color: var(--primary-color);
-    color: white;
+/* Shared frosted surfaces used throughout all views. */
+.header, .sidebar, .study-card, .settings-section, .plan-card, .stopwatch-shell,
+.auth-form, .record-card, .calendar, .plan-dialog, .stop-dialog, .profile-dialog,
+.about-card, .box-login, .lap-panel {
+  background-color: var(--surface-color);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
 }
-
-/* 라이트 모드 */
-.light-mode {
-    color-scheme: light;
-
-    --bg-color: #ffffff;
-    --surface-color: #f1f5f9;
-    --text-color: #111827;
-    --primary-color: #4f46e5;
-
-    --rainbow-btn-background:#f1f5f9;
-    --rainbow-btn-hover-background:#7f8081;
-    --rainbow-border-gradient: linear-gradient(90deg, #ff1744, #ff9100, #ffea00, #00e676, #00b0ff, #651fff, #ff1744);
-
-    /* 라이트 모드에서는 흰색에 가까운 연회색 그라데이션을 사용합니다. */
-    --stopwatch-shell-background: linear-gradient(145deg, #ffffff, #e9edf2);
-    --stopwatch-shell-border: #cbd5e1;
-    --stopwatch-shell-text: #111827;
-    --stopwatch-shell-shadow: 0 24px 55px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+.study-card, .settings-section, .plan-card, .stopwatch-shell, .auth-form, .record-card,
+.calendar, .plan-dialog, .stop-dialog, .profile-dialog, .about-card, .box-login, .lap-panel {
+  border-radius: 20px;
 }
+.study-description, .section-label, .settings-eyebrow, .eyebrow, .muted, small { color: var(--muted-color); }
+.app { font-family: "Segoe UI", "Malgun Gothic", sans-serif; }
+.app .logo { font-size: 20px; font-weight: 700; }
+.app .menu-list li a { font-size: 14px; }
+.study-heading h1, .settings-header h1, .plan-header h1 { font-size: 24px; }
+.study-card h2, .section-heading h2, .plan-dialog h2 { font-size: 18px; }
+.study-dashboard, .settings-view, .plan-page, .record { font-family: "Segoe UI", "Malgun Gothic", sans-serif; }
+.study-dashboard { color: var(--text-color); }
+.study-description { color: var(--muted-color); }
+:root[data-mode="light"] .menu-list li a:not(.router-link-active) { color: #4b4f57; }
+.app .header { background: var(--sidebar-surface); }
+.app .sidebar { background: var(--sidebar-surface); }
+.menu-list li a { border-color: var(--border-color); transition: background .18s ease, color .18s ease; }
+.menu-list li a.router-link-active { color: #fff; background: var(--sidebar-gradient); border-radius: 0 12px 12px 0; }
+.study-card, .settings-section, .plan-card, .stopwatch-shell, .auth-form { transition: background-color .22s ease, border-color .22s ease, box-shadow .22s ease; }
+.settings-section { background: var(--surface-color); }
+.settings-section input:not([type="color"]), .settings-section select, .plan-dialog input, .plan-dialog select,
+.stop-dialog input, .stop-dialog select, .calendar input, textarea {
+  color: var(--text-color);
+  background: var(--input-bg);
+  border-color: var(--border-color);
+}
+.settings-section button.primary-button, .settings-section button.secondary-button,
+.settings-section button.subject-default, .study-action, .primary-button, .save-button {
+  border-color: var(--border-color);
+}
+.settings-section button.primary-button, .primary-button, .save-button { background: var(--primary-color); color: var(--primary-contrast); }
+.settings-section .accent-picker-wrap { margin-top: 24px; }
+.settings-section .accent-picker-wrap h3 { margin: 0 0 12px; font-size: 15px; }
+.settings-section .accent-picker { display: flex; flex-wrap: wrap; gap: 12px; }
+.settings-section .accent-swatch {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  min-width: 68px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--text-color);
+  background: var(--surface-soft);
+  cursor: pointer;
+}
+.settings-section .accent-swatch.active { border-color: var(--primary-color); background: var(--accent-soft); }
+.settings-section .accent-swatch > span { width: 26px; height: 26px; border-radius: 50%; background: var(--swatch-color); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.settings-section .accent-blue { --swatch-color: #4365a9; }
+.settings-section .accent-green { --swatch-color: #25836e; }
+.settings-section .accent-purple { --swatch-color: #7652b8; }
+.settings-section .accent-orange { --swatch-color: #c76a27; }
+.settings-section .accent-red { --swatch-color: #bd4d58; }
+.settings-section .accent-swatch small { color: var(--muted-color); font-size: 11px; }
+dialog::backdrop { background: rgba(12, 20, 35, .45); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+table th { color: var(--muted-color); }
+::selection { color: var(--primary-contrast); background: var(--primary-color); }
 
-
-/* 버튼 바깥의 무지개 테두리 */
 button.rainbow-btn {
-    position: relative;
-    isolation: isolate;
-    border: none;
-    border-radius: 14px;
-    padding: 3px;
-
-    background: var(--rainbow-border-gradient);
-
-    background-size: 300% 300%;
-    animation: rainbow-flow 10s linear infinite;
-    cursor: pointer;
-    transition: transform 0.16s ease, filter 0.2s ease;
+  border: 1px solid transparent;
+  background: var(--rainbow-border-gradient);
+  border-radius: 14px;
+  padding: 2px;
+  animation: none;
 }
-
-/* 버튼 내부 색 */
-button.rainbow-btn::before {
-    content: "";
-    position: absolute;
-    inset: 3px;
-    background: var(--rainbow-btn-background);
-    border-radius: 11px;
-    z-index: -1;
-    transition: background 0.3s;
+button.rainbow-btn::before { display: none; }
+button.rainbow-btn .inner { color: var(--primary-contrast); }
+@media (hover:hover) and (pointer:fine) {
+  button.rainbow-btn:hover::before { background: var(--rainbow-btn-hover-background); }
+  button.rainbow-btn:hover { transform: translateY(-1px); filter: none; }
 }
-
-/* 버튼 글자 */
-button.rainbow-btn .inner {
-    display: block;
-    padding: 15px 36px;
-    color: var(--text-color);
-    background: transparent;
-    border-radius: 11px;
-    font-size: 17px;
-    font-weight: 700;
-}
-
-/* 실제 호버 입력을 지원하는 기기에서만 호버 상태를 표시합니다. */
-@media (hover: hover) and (pointer: fine) {
-    button.rainbow-btn:hover::before {
-        background: var(--rainbow-btn-hover-background);
-    }
-
-    button.rainbow-btn:hover {
-        transform: translateY(-2px);
-        filter: drop-shadow(0 0 8px #a855f7);
-    }
-}
-
-button.rainbow-btn:active:not(:disabled) {
-    transform: translateY(1px) scale(0.96);
-    filter: brightness(1.18) drop-shadow(0 0 10px #a855f7);
-}
-
-button.rainbow-btn:active:not(:disabled)::before {
-    background: var(--rainbow-btn-hover-background);
-}
-
-button.rainbow-btn:focus-visible {
-    outline: 2px solid #fff;
-    outline-offset: 4px;
-}
-
-button.rainbow-btn:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
-    animation: none;
-}
-
-button.rainbow-btn:disabled:hover {
-    transform: none;
-    filter: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    button.rainbow-btn {
-        animation: none;
-        transition: none;
-    }
-}
-
-/* 무지개 애니메이션 */
-@keyframes rainbow-flow {
-    0% {
-        background-position: 0% 50%;
-    }
-    100% {
-        background-position: 300% 50%;
-    }
-}
+button.rainbow-btn:active:not(:disabled) { transform: translateY(1px); filter: none; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }

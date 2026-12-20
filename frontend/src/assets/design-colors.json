@@ -1,0 +1,96 @@
+{
+  "source": "StudyTime_디자인초안_글래스 (2).pptx",
+  "pages": ["home", "stopwatch", "record", "stats", "plan"],
+  "font": {
+    "latin": "Segoe UI",
+    "korean": "Malgun Gothic"
+  },
+  "theme": {
+    "dk1": "#171C26",
+    "lt1": "#FFFFFF",
+    "dk2": "#666970",
+    "lt2": "#F5F8FF",
+    "accent1": "#5B8DEF",
+    "accent2": "#171C26",
+    "accent3": "#AFC6F6",
+    "accent4": "#E1EAFC",
+    "accent5": "#E25C5C",
+    "accent6": "#4F7CEB"
+  },
+  "directColors": {
+    "primaryBlue": "#4365A9",
+    "gradientBlueLight": "#94B5F5",
+    "softBlue": "#EAF0FD",
+    "navigationText": "#4B4F57",
+    "gray": "#A9ACB2",
+    "deepBlue": "#2F4F8F"
+  },
+  "cssVariables": {
+    "--ppt-ink": "#171C26",
+    "--ppt-white": "#FFFFFF",
+    "--ppt-muted": "#666970",
+    "--ppt-accent": "#5B8DEF",
+    "--ppt-soft-blue": "#AFC6F6",
+    "--ppt-border-blue": "#E1EAFC",
+    "--ppt-pale-blue": "#F5F8FF",
+    "--ppt-primary-blue": "#4365A9",
+    "--ppt-gradient-end": "#94B5F5",
+    "--ppt-nav-text": "#4B4F57",
+    "--ppt-gray": "#A9ACB2",
+    "--ppt-deep-blue": "#2F4F8F",
+    "--ppt-danger": "#E25C5C",
+    "--ppt-glass-surface": "rgba(245, 248, 255, 0.55)",
+    "--ppt-glass-white": "rgba(255, 255, 255, 0.9)",
+    "--ppt-timer-surface": "rgba(255, 255, 255, 0.78)",
+    "--ppt-lap-surface": "rgba(255, 255, 255, 0.85)",
+    "--ppt-pause-surface": "rgba(255, 255, 255, 0.5)",
+    "--ppt-shadow": "rgba(91, 141, 239, 0.09)"
+  },
+  "screenRoles": {
+    "shared": {
+      "pageBackground": "#FFFFFF",
+      "headerBackground": "#FFFFFF",
+      "sidebarBackground": "#FFFFFF",
+      "sidebarActiveGradient": "gradient:76.82745deg(#5B8DEF,#94B5F5)",
+      "contentPanel": "rgba(245,248,255,0.55)",
+      "mainText": "#171C26",
+      "secondaryText": "#666970",
+      "inactiveNavigationText": "#4B4F57",
+      "shadow": "rgba(91,141,239,0.09)"
+    },
+    "home": { "primaryActionGradient": "gradient:77.5925833333deg(#5B8DEF,#94B5F5)" },
+    "stopwatch": {
+      "shell": "rgba(245,248,255,0.55)",
+      "timerSurface": "rgba(255,255,255,0.78)",
+      "timerBorder": "#AFC6F6",
+      "timerTextGradient": "gradient:90deg(#5B8DEF,#94B5F5)",
+      "separatorText": "#94B5F5",
+      "unitText": "#666970",
+      "startButton": "gradient:72.3777deg(#5B8DEF,#94B5F5)",
+      "startText": "#FFFFFF",
+      "lapButton": "rgba(255,255,255,0.85)",
+      "lapBorder": "#AFC6F6",
+      "lapText": "#4365A9",
+      "pauseButton": "rgba(255,255,255,0.5)",
+      "pauseBorder": "#E1EAFC",
+      "pauseText": "#A9ACB2"
+    },
+    "record": { "timelineBlockGradient": "gradient:45deg(#5B8DEF,#94B5F5)" },
+    "stats": { "cardFill": "rgba(245,248,255,0.55)", "chartAccent": "#5B8DEF" },
+    "plan": { "planBlockGradient": "gradient:45deg(#5B8DEF,#94B5F5)" }
+  },
+  "gradients": [
+    { "angleOoxml": 2700000, "angleDegrees": 45, "stops": [[0, "#5B8DEF"], [100000, "#94B5F5"]], "count": 20 },
+    { "angleOoxml": 4609647, "angleDegrees": 76.82745, "stops": [[0, "#5B8DEF"], [100000, "#94B5F5"]], "count": 5 },
+    { "angleOoxml": 4655555, "angleDegrees": 77.5925833333, "stops": [[0, "#5B8DEF"], [100000, "#94B5F5"]], "count": 1 },
+    { "angleOoxml": 5252758, "angleDegrees": 87.5459666667, "stops": [[0, "#5B8DEF"], [100000, "#94B5F5"]], "count": 1 },
+    { "angleOoxml": 4557825, "angleDegrees": 75.96375, "stops": [[0, "#5B8DEF"], [100000, "#94B5F5"]], "count": 1 },
+    { "angleOoxml": 5400000, "angleDegrees": 90, "stops": [[0, "#5B8DEF"], [100000, "#4365A9"]], "count": 3 },
+    { "angleOoxml": 4342662, "angleDegrees": 72.3777, "stops": [[0, "#5B8DEF"], [100000, "#94B5F5"]], "count": 1 },
+    { "angleOoxml": 5400000, "angleDegrees": 90, "stops": [[0, "#5B8DEF"], [100000, "#94B5F5"]], "count": 1 },
+    { "angleOoxml": 4474670, "angleDegrees": 74.5778333333, "stops": [[0, "#5B8DEF"], [100000, "#94B5F5"]], "count": 1 },
+    { "angleOoxml": 2358721, "angleDegrees": 39.3120166667, "stops": [[0, "#5B8DEF"], [100000, "#94B5F5"]], "count": 1 }
+  ],
+  "fillOpacityPercent": [9, 15, 17, 19, 22, 23, 26, 27, 30, 35, 39, 40, 50, 55, 60, 72, 75, 78, 80, 85, 90],
+  "notes": "Theme colors and gradients are extracted from the five canonical page slides. Gradient angles retain their OOXML degree values divided by 60000."
+}

@@ -162,7 +162,7 @@ async function handleSignup() {
 
 .email-notice {
     margin: 8px 0 0;
-    color: color-mix(in srgb, var(--text-color) 75%, transparent);
+    color: var(--muted-color);
     font-size: 0.9rem;
     line-height: 1.5;
 }
@@ -222,7 +222,7 @@ async function handleSignup() {
 
 .error-message {
     margin-bottom: 12px;
-    color: #c62828;
+    color: var(--danger-color);
     font-weight: 700;
 }
 
