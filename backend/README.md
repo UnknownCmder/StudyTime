@@ -32,4 +32,10 @@ Signup also relies on a unique constraint for `user_text_id` so duplicate accoun
 
 ## Study-time counters
 
-When a study record is completed, its elapsed seconds minus `rest_time` are recomputed from completed `study_record` rows and written in the same transaction to the subject's `daily_study_time`, `monthly_study_time`, `yearly_study_time`, and `total_study_time`, and to the user's `user_total_study_time` counters. Deleting a completed record recomputes those counters as well. Day/month/year buckets use the record's `start_time` in UTC; `total_study_time` represents the subject's all-time total.
+The home page reads daily/monthly rankings from `GET /api/studyStats/rankings`. Expired counters and zero-time entries are excluded, and equal times share a rank (1, 1, 3).
+
+The statistics page uses `GET /api/studyStats?date=YYYY-MM-DD&month=YYYY-MM`. It requires a login session and reads only that user's data. The lifetime total comes from `users.total_study_time`. Subject breakdowns use completed `study_record` entries minus rest time, attributed to the record's UTC start date, matching the existing counters. The calendar sends the selected date and its month together. All new SQL is in `database/db.js`.
+
+Run the isolated tests with `node --test tests/studyStats.test.js` from `backend`. These do not require a database; SQL execution needs separate verification against live MySQL.
+
+When a study record is completed, its elapsed seconds minus `rest_time` are added in the same transaction to the subject's `daily_study_time`, `monthly_study_time`, `yearly_study_time`, and `total_study_time`, the user's `users.total_study_time`, and the user's `daily_time` and `monthly_time` values in `rank_time`. Deleting a completed record subtracts that record's credited study seconds. Shortening its end time subtracts only the decrease in credited study seconds. The server uses `rank_time.recorded_date` to reset `daily_time` after a UTC day changes and `monthly_time` after its UTC month changes, checking at startup and once per minute. Successful login updates `users.last_signin` to the current UTC date.

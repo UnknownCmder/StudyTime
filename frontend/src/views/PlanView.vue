@@ -23,6 +23,7 @@ const selectedDailyDetail = ref(null)
 const isEditingDailyPlan = ref(false)
 const isSavingDailyPlan = ref(false)
 const planDetailDialog = ref(null)
+const weeklyDeleteDialog = ref(null)
 const selectedWeeklyPlan = ref(null)
 const isEditingWeeklyPlan = ref(false)
 const isDeletingPlan = ref(false)
@@ -54,7 +55,7 @@ const weeklyByDay = computed(() => Array.from({ length: 7 }, (_, day) => weeklyP
     .sort((a, b) => a.start_time.localeCompare(b.start_time))))
 
 // RecordView와 같은 방식으로 하루를 30분 단위의 48개 칸으로 구성합니다.
-const ROW_HEIGHT = 45
+const ROW_HEIGHT = 22
 const SLOT_COUNT = 48
 const TRACK_HEIGHT = ROW_HEIGHT * SLOT_COUNT
 const timeMarks = Array.from({ length: SLOT_COUNT + 1 }, (_, index) => {
@@ -86,7 +87,7 @@ function planBlockStyle(plan) {
     return {
         top: `${(start / 30) * ROW_HEIGHT}px`,
         height: `${Math.max(1, ((end - start) / 30) * ROW_HEIGHT)}px`,
-        '--plan-color': subjectMap.value.get(Number(plan.subject_id))?.subject_color || '#6366f1',
+        '--plan-color': subjectMap.value.get(Number(plan.subject_id))?.subject_color || 'var(--primary-color)',
     }
 }
 
@@ -337,12 +338,22 @@ async function deleteSelectedDailyPlan() {
 }
 
 // 상세 모달에서 선택한 주간 계획을 삭제하고 최신 목록을 다시 불러옵니다.
+function confirmWeeklyPlanDeletion() {
+    error.value = ''
+    weeklyDeleteDialog.value?.showModal()
+}
+
+function closeWeeklyDeleteDialog() {
+    weeklyDeleteDialog.value?.close()
+}
+
 async function deleteSelectedWeeklyPlan() {
     if (!selectedWeeklyPlan.value) return
     isDeletingPlan.value = true
     error.value = ''
     try {
         await request(`/api/studyPlan/weekly/${selectedWeeklyPlan.value.id}`, { method: 'DELETE' })
+        closeWeeklyDeleteDialog()
         closeWeeklyPlanDetails()
         await loadPlans()
     } catch (err) {
@@ -391,6 +402,7 @@ onUnmounted(() => {
     // 화면을 벗어날 때 열린 모달이 있으면 정리합니다.
     if (dialog.value?.open) dialog.value.close()
     if (dailyDeleteDialog.value?.open) dailyDeleteDialog.value.close()
+    if (weeklyDeleteDialog.value?.open) weeklyDeleteDialog.value.close()
     if (dailyDetailDialog.value?.open) dailyDetailDialog.value.close()
     if (planDetailDialog.value?.open) planDetailDialog.value.close()
 })
@@ -422,7 +434,7 @@ onUnmounted(() => {
             </div>
         </header>
 
-        <section class="plan-card">
+        <section class="plan-card" :class="{ 'daily-mode': view === 'daily' }">
             <!-- 일별 보기에서만 날짜를 이동하거나 직접 선택할 수 있습니다. -->
             <div v-if="view === 'daily'" class="period-nav">
                 <button class="arrow-button rainbow-btn" aria-label="이전" @click="moveDate(-1)">‹</button>
@@ -491,7 +503,7 @@ onUnmounted(() => {
                         class="daily-item"
                         :class="{ done: plan.isDone }"
                         :style="{
-                            '--plan-color': subjectMap.get(Number(plan.subject_id))?.subject_color || '#6366f1',
+                            '--plan-color': subjectMap.get(Number(plan.subject_id))?.subject_color || 'var(--primary-color)',
                         }"
                     >
                         <input
@@ -618,6 +630,25 @@ onUnmounted(() => {
         </dialog>
 
         <dialog
+            ref="weeklyDeleteDialog"
+            class="plan-dialog plan-confirm-dialog"
+            aria-labelledby="weekly-delete-title"
+            @click="$event.target === $event.currentTarget && closeWeeklyDeleteDialog()"
+        >
+            <h2 id="weekly-delete-title">정말 삭제하시겠습니까?</h2>
+            <p v-if="selectedWeeklyPlan" class="delete-plan-description">
+                {{ subjectMap.get(Number(selectedWeeklyPlan.subject_id))?.subject_name || selectedWeeklyPlan.subject_name }} 계획을 삭제합니다.
+            </p>
+            <p v-if="error" class="plan-error" role="alert">{{ error }}</p>
+            <div class="dialog-actions">
+                <button class="delete-plan-button" :disabled="isDeletingPlan" @click="deleteSelectedWeeklyPlan">
+                    {{ isDeletingPlan ? '삭제 중…' : '삭제' }}
+                </button>
+                <button class="cancel-button" :disabled="isDeletingPlan" @click="closeWeeklyDeleteDialog">취소</button>
+            </div>
+        </dialog>
+
+        <dialog
             ref="dailyDetailDialog"
             class="plan-dialog plan-detail-dialog"
             aria-labelledby="daily-plan-detail-title"
@@ -670,7 +701,7 @@ onUnmounted(() => {
                 <dl v-else class="plan-details">
                     <dt>과목</dt>
                     <dd>
-                        <span class="detail-subject-color" :style="{ backgroundColor: subjectMap.get(Number(selectedDailyDetail.subject_id))?.subject_color || '#6366f1' }"></span>
+                        <span class="detail-subject-color" :style="{ backgroundColor: subjectMap.get(Number(selectedDailyDetail.subject_id))?.subject_color || '#4365a9' }"></span>
                         {{ subjectMap.get(Number(selectedDailyDetail.subject_id))?.subject_name || selectedDailyDetail.subject_name }}
                     </dd>
                     <dt>날짜</dt>
@@ -743,7 +774,7 @@ onUnmounted(() => {
                 <dl v-else class="plan-details">
                     <dt>과목</dt>
                     <dd>
-                        <span class="detail-subject-color" :style="{ backgroundColor: subjectMap.get(Number(selectedWeeklyPlan.subject_id))?.subject_color || '#6366f1' }"></span>
+                        <span class="detail-subject-color" :style="{ backgroundColor: subjectMap.get(Number(selectedWeeklyPlan.subject_id))?.subject_color || '#4365a9' }"></span>
                         {{ subjectMap.get(Number(selectedWeeklyPlan.subject_id))?.subject_name || selectedWeeklyPlan.subject_name }}
                     </dd>
                     <dt>요일</dt>
@@ -753,8 +784,8 @@ onUnmounted(() => {
                 </dl>
                 <p v-if="error" class="plan-error" role="alert">{{ error }}</p>
                 <div v-if="!isEditingWeeklyPlan" class="dialog-actions">
-                    <button class="delete-plan-button" :disabled="isDeletingPlan" @click="deleteSelectedWeeklyPlan">
-                        {{ isDeletingPlan ? '삭제 중…' : '삭제' }}
+                    <button class="delete-plan-button" :disabled="isDeletingPlan" @click="confirmWeeklyPlanDeletion">
+                        삭제
                     </button>
                     <button class="cancel-button" :disabled="isDeletingPlan" @click="closeWeeklyPlanDetails">취소</button>
                 </div>
@@ -790,14 +821,14 @@ onUnmounted(() => {
 
 .plan-header h1 {
     margin: 0;
-    font-size: 30px;
+    font-size: 24px;
     letter-spacing: -.04em;
 }
 
 .view-switch {
     display: flex;
     padding: 4px;
-    border: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent);
+    border: 1px solid var(--border-color);
     border-radius: 12px;
     background: var(--surface-color);
 }
@@ -807,7 +838,7 @@ onUnmounted(() => {
     border-radius: 9px;
     padding: 9px 16px;
     background: transparent;
-    color: color-mix(in srgb, var(--text-color) 65%, transparent);
+    color: var(--muted-color);
     font: inherit;
     font-size: 13px;
     font-weight: 700;
@@ -815,19 +846,29 @@ onUnmounted(() => {
 }
 
 .view-switch button.active {
-    background: var(--primary-color);
-    color: #fff;
-    box-shadow: 0 3px 10px color-mix(in srgb, var(--primary-color) 28%, transparent);
+    background: var(--accent-soft);
+    color: var(--primary-color);
+    box-shadow: 0 8px 28px var(--ppt-shadow);
+}
+
+.view-switch button:hover {
+    background: var(--accent-soft);
+    color: var(--primary-color);
 }
 
 .plan-card {
     position: relative;
     min-height: 510px;
     padding: 22px;
-    border: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent);
+    border: 1px solid var(--border-color);
     border-radius: 18px;
-    background: var(--stopwatch-shell-background);
+    background: var(--plan-card-surface);
     box-shadow: 0 12px 36px rgba(0, 0, 0, .09);
+}
+
+.plan-card.daily-mode {
+    box-shadow: none;
+    background: var(--plan-card-surface);
 }
 
 .period-nav {
@@ -841,9 +882,10 @@ onUnmounted(() => {
 .arrow-button {
     width: 36px;
     height: 36px;
-    border: 0;
+    border: 1px solid var(--primary-color);
     border-radius: 10px;
-    color: var(--text-color);
+    background: #fff;
+    color: var(--primary-color);
     font-size: 25px;
     line-height: 1;
     cursor: pointer;
@@ -853,12 +895,24 @@ onUnmounted(() => {
     display: flex;
     align-items: center;
     gap: 9px;
-    border: 0;
-    background: transparent;
-    color: var(--text-color);
+    padding: 8px 12px;
+    border: 1px solid var(--primary-color);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--primary-color);
     font-size: 18px;
     font-weight: 800;
     cursor: pointer;
+}
+
+.period-nav .arrow-button:hover,
+.period-nav .period-title:hover,
+.period-nav .today-button:hover,
+.period-nav .arrow-button:active,
+.period-nav .period-title:active,
+.period-nav .today-button:active {
+    background: var(--accent-soft);
+    color: var(--primary-color);
 }
 
 .calendar-mark {
@@ -867,17 +921,30 @@ onUnmounted(() => {
 }
 
 .today-button {
-    border: 0;
-    color: var(--text-color);
+    border: 1px solid var(--primary-color);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--primary-color);
 }
 
-/* 무지개 배경과 크기는 공통 rainbow-btn 규칙에서 적용합니다. */
+/* 날짜 이동 버튼은 테마색 테두리와 흰 배경을 기본으로 사용합니다. */
 .arrow-button.rainbow-btn,
-.today-button.rainbow-btn,
+.today-button.rainbow-btn {
+    box-sizing: border-box;
+    padding: 3px;
+    border: 1px solid var(--primary-color);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--primary-color);
+}
+
 .add-button.rainbow-btn {
     box-sizing: border-box;
     padding: 3px;
-    border: 0;
+    border: 1px solid transparent;
+    background: var(--theme-action-gradient);
+    color: #fff;
+    box-shadow: 0 8px 28px color-mix(in srgb, var(--primary-color) 18%, transparent);
 }
 
 .today-button.rainbow-btn {
@@ -889,7 +956,7 @@ onUnmounted(() => {
 .weekly-timetable-scroll {
     max-height: 620px;
     overflow: auto;
-    border: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
+    border: 1px solid var(--border-color);
     border-radius: 12px;
 }
 
@@ -898,7 +965,7 @@ onUnmounted(() => {
     grid-template-columns: 58px repeat(7, minmax(90px, 1fr));
     min-width: 760px;
     padding-top: 34px;
-    background: var(--stopwatch-shell-background);
+    background: var(--calendar-surface);
 }
 
 .time-axis,
@@ -906,34 +973,34 @@ onUnmounted(() => {
     position: relative;
     background-color: transparent;
     background-image:
-        repeating-linear-gradient(to bottom, color-mix(in srgb, var(--text-color) 16%, transparent) 0, color-mix(in srgb, var(--text-color) 16%, transparent) 1px, transparent 1px, transparent var(--hour-height)),
-        repeating-linear-gradient(to bottom, color-mix(in srgb, var(--text-color) 8%, transparent) 0, color-mix(in srgb, var(--text-color) 8%, transparent) 1px, transparent 1px, transparent var(--row-height));
+        repeating-linear-gradient(to bottom, var(--border-color) 0, var(--border-color) 1px, transparent 1px, transparent var(--hour-height)),
+        repeating-linear-gradient(to bottom, rgba(225, 234, 252, 0.5) 0, rgba(225, 234, 252, 0.5) 1px, transparent 1px, transparent var(--row-height));
 }
 
 .time-axis {
-    border-right: 1px solid color-mix(in srgb, var(--text-color) 16%, transparent);
+    border-right: 1px solid var(--border-color);
 }
 
 .time-mark {
     position: absolute;
     right: 6px;
     transform: translateY(-50%);
-    color: color-mix(in srgb, var(--text-color) 48%, transparent);
+    color: var(--muted-color);
     font-size: 10px;
     white-space: nowrap;
 }
 
 .time-mark.hour {
-    color: color-mix(in srgb, var(--text-color) 76%, transparent);
+    color: var(--muted-color);
     font-weight: 700;
 }
 
 .timetable-day {
-    border-left: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent);
+    border-left: 1px solid var(--border-color);
 }
 
 .timetable-day.today {
-    background-color: color-mix(in srgb, var(--primary-color) 5%, transparent);
+    background-color: var(--calendar-cell-today);
 }
 
 .timetable-day h2 {
@@ -943,32 +1010,32 @@ onUnmounted(() => {
     height: 34px;
     margin: -34px 0 0;
     padding-top: 9px;
-    background: var(--stopwatch-shell-background);
+    background: var(--calendar-surface);
     text-align: center;
     font-size: 13px;
 }
 
 .timetable-day:first-of-type h2 {
-    color: #e5484d;
+    color: var(--danger-color);
 }
 
 .timetable-day:last-of-type h2 {
-    color: #3b6fe0;
+    color: var(--primary-color);
 }
 
 .weekly-plan-block {
     position: absolute;
-    right: 3px;
-    left: 3px;
+    right: 0;
+    left: 0;
     z-index: 1;
     display: flex;
     flex-direction: column;
     gap: 2px;
     overflow: hidden;
     padding: 4px;
-    border-left: 3px solid var(--plan-color);
+    border: 1px solid var(--plan-color);
     border-radius: 5px;
-    background: color-mix(in srgb, var(--plan-color) 26%, var(--surface-color));
+    background: var(--plan-color);
     color: var(--text-color);
     font-size: 10px;
     line-height: 1.2;
@@ -976,9 +1043,9 @@ onUnmounted(() => {
 
 .weekly-plan-block strong,
 .weekly-plan-block span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 
 .weekly-plan-block:focus-visible {
@@ -990,14 +1057,14 @@ onUnmounted(() => {
     flex: none;
     border: 0;
     background: transparent;
-    color: color-mix(in srgb, var(--text-color) 50%, transparent);
+    color: var(--muted-color);
     font-size: 20px;
     line-height: 1;
     cursor: pointer;
 }
 
 .delete-button:hover {
-    color: #ef4444;
+    color: var(--danger-color);
 }
 
 .daily-list {
@@ -1007,7 +1074,7 @@ onUnmounted(() => {
     margin: 0 auto;
     padding: 8px 0 60px;
     border-radius: 12px;
-    background: var(--stopwatch-shell-background);
+    background: var(--plan-card-surface);
 }
 
 .daily-empty {
@@ -1015,7 +1082,7 @@ onUnmounted(() => {
     justify-items: center;
     gap: 10px;
     padding: 90px 20px;
-    color: color-mix(in srgb, var(--text-color) 56%, transparent);
+    color: var(--muted-color);
     text-align: center;
 }
 
@@ -1038,10 +1105,10 @@ onUnmounted(() => {
     align-items: center;
     gap: 14px;
     padding: 15px 16px;
-    border: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent);
+    border: 1px solid var(--border-color);
     border-left: 4px solid var(--plan-color);
     border-radius: 12px;
-    background: color-mix(in srgb, var(--plan-color) 26%, var(--surface-color));
+    background: color-mix(in srgb, var(--plan-color) 16%, var(--surface-color));
 }
 
 .daily-item input {
@@ -1063,7 +1130,7 @@ onUnmounted(() => {
     height: 34px;
     flex: none;
     place-items: center;
-    border: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+    border: 1px solid var(--border-color);
     border-radius: 9px;
     background: var(--bg-color);
     color: var(--text-color);
@@ -1091,14 +1158,14 @@ onUnmounted(() => {
 
 .daily-subject span {
     overflow: hidden;
-    color: color-mix(in srgb, var(--text-color) 58%, transparent);
+    color: var(--muted-color);
     font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .daily-time {
-    color: color-mix(in srgb, var(--text-color) 68%, transparent);
+    color: var(--muted-color);
     font-size: 12px;
     white-space: nowrap;
 }
@@ -1110,6 +1177,7 @@ onUnmounted(() => {
 
 .add-button {
     position: absolute;
+    z-index: 5;
     right: 24px;
     bottom: 22px;
     width: 52px;
@@ -1119,7 +1187,7 @@ onUnmounted(() => {
     color: #fff;
     font-size: 31px;
     line-height: 1;
-    box-shadow: 0 8px 20px color-mix(in srgb, var(--primary-color) 35%, transparent);
+    box-shadow: 0 8px 28px var(--ppt-shadow);
     cursor: pointer;
     transition: transform .15s;
 }
@@ -1130,22 +1198,29 @@ onUnmounted(() => {
 
 .plan-error {
     margin: 0 0 14px;
-    color: #ef4444;
+    color: var(--danger-color);
     font-size: 13px;
 }
 
 .plan-dialog {
-    width: min(440px, calc(100vw - 28px));
+    width: min(440px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    box-sizing: border-box;
+    margin: auto;
     padding: 0;
-    border: 1px solid color-mix(in srgb, var(--text-color) 15%, transparent);
+    border: 1px solid var(--popup-border);
     border-radius: 18px;
-    background: var(--surface-color);
-    color: var(--text-color);
+    background: var(--popup-surface);
+    color: var(--popup-text);
     box-shadow: 0 24px 70px rgba(0, 0, 0, .3);
 }
 
+.plan-dialog .eyebrow {
+    color: var(--popup-muted);
+}
+
 .plan-dialog::backdrop {
-    background: rgba(0, 0, 0, .55);
+    background: var(--popup-backdrop);
     backdrop-filter: blur(3px);
 }
 
@@ -1184,7 +1259,7 @@ onUnmounted(() => {
     width: 36px;
     height: 36px;
     place-items: center;
-    border: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+    border: 1px solid var(--border-color);
     border-radius: 10px;
     background: var(--bg-color);
     color: var(--text-color);
@@ -1215,10 +1290,10 @@ onUnmounted(() => {
     width: 100%;
     height: 44px;
     padding: 0 12px;
-    border: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+    border: 1px solid var(--popup-border);
     border-radius: 9px;
-    background: var(--bg-color);
-    color: var(--text-color);
+    background: var(--popup-field-surface);
+    color: var(--popup-text);
     font: inherit;
 }
 
@@ -1236,10 +1311,10 @@ onUnmounted(() => {
     width: 100%;
     height: 44px;
     padding: 0 12px;
-    border: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+    border: 1px solid var(--popup-border);
     border-radius: 9px;
-    background: var(--bg-color);
-    color: var(--text-color);
+    background: var(--popup-field-surface);
+    color: var(--popup-text);
     font: inherit;
 }
 
@@ -1253,7 +1328,7 @@ onUnmounted(() => {
     min-width: 0;
     height: 40px;
     padding: 0;
-    border: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+    border: 1px solid var(--border-color);
     border-radius: 10px;
     background: var(--bg-color);
     color: var(--text-color);
@@ -1269,11 +1344,11 @@ onUnmounted(() => {
 }
 
 .weekday-button.sunday {
-    color: #e5484d;
+    color: var(--danger-color);
 }
 
 .weekday-button.saturday {
-    color: #3b6fe0;
+    color: var(--primary-color);
 }
 
 .weekday-button.selected.sunday,
@@ -1294,7 +1369,7 @@ onUnmounted(() => {
 
 .selected-date {
     margin: -4px 0 16px;
-    color: color-mix(in srgb, var(--text-color) 58%, transparent);
+    color: var(--muted-color);
     font-size: 12px;
 }
 
@@ -1336,11 +1411,11 @@ onUnmounted(() => {
 
 .delete-plan-description {
     margin: 12px 0 0;
-    color: color-mix(in srgb, var(--text-color) 68%, transparent);
+    color: var(--muted-color);
 }
 
 .plan-details dt {
-    color: color-mix(in srgb, var(--text-color) 62%, transparent);
+    color: var(--muted-color);
     font-weight: 700;
 }
 
@@ -1362,7 +1437,7 @@ onUnmounted(() => {
 
 .delete-plan-button {
     border: 0;
-    background: #c62828;
+    background: var(--danger-color);
     color: #fff;
 }
 
@@ -1372,7 +1447,7 @@ onUnmounted(() => {
 }
 
 .cancel-button {
-    border: 1px solid color-mix(in srgb, var(--text-color) 20%, transparent);
+    border: 1px solid var(--border-color);
     background: var(--bg-color);
     color: var(--text-color);
 }
@@ -1426,11 +1501,9 @@ onUnmounted(() => {
     }
 
     .weekly-plan-block {
-        right: 1px;
-        left: 1px;
         padding: 2px;
-        border-left-width: 2px;
-        font-size: 8px;
+        font-size: clamp(6px, 1.6vw, 8px);
+        line-height: 1.1;
     }
 
     .period-nav {

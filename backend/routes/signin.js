@@ -64,6 +64,8 @@ router.post('/', async (req, res, next) => {
             return;
         }
 
+        await query('UPDATE users SET last_signin = UTC_DATE() WHERE id = ?', [user.id]);
+
         // 로그인할 때 세션 ID를 갱신해 세션 고정 공격을 막습니다.
         req.session.regenerate((sessionError) => {
             // 세션 생성 중 오류가 발생하면 오류 처리기로 전달합니다.

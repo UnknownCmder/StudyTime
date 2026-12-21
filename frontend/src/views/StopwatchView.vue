@@ -13,6 +13,7 @@ const stopwatchStarted = ref(false)
 const laps = ref([])
 // 기록 저장 팝업의 <dialog> 요소를 참조합니다. 마운트 전에는 요소가 없습니다.
 const stopDialog = ref(null)
+const cancelConfirmDialog = ref(null)
 // 중지 시점의 시간을 팝업에 고정해서 보여주기 위한 값입니다.
 const stoppedElapsed = ref(0)
 // 서버에서 불러온 사용자의 과목과 선택/신규 과목 작성 상태입니다.
@@ -20,7 +21,7 @@ const subjects = ref([])
 const selectedSubjectId = ref('')
 const isCreatingSubject = ref(false)
 const newSubjectName = ref('')
-const newSubjectColor = ref('#6366f1')
+const newSubjectColor = ref('#4365a9')
 // 종료 시 팝업에서 입력하는 기록 설명과 서버에 저장 중인 활성 기록 ID입니다.
 const recordDetail = ref('')
 const activeRecordId = ref(null)
@@ -30,13 +31,14 @@ const timerError = ref('')
 const isSavingRecord = ref(false)
 const dialogError = ref('')
 
-// 화면 표시를 갱신하는 반복 타이머와 경과 시간 계산의 기준점입니다.
+// 화면 표시를 갱신하는 반복 타이머와 실제 시각 기준의 시작점입니다.
 // 이 값들은 화면에 직접 표시되지 않는 내부 제어값이므로 ref가 아닙니다.
 let stopwatchInterval = null
 let stopwatchStartedAt = 0
 
 // 경과시간이 바뀌면 사람이 읽기 쉬운 시:분:초 문자열도 자동으로 다시 계산됩니다.
 const stopwatchDisplay = computed(() => formatTime(stopwatchElapsed.value))
+const stopwatchParts = computed(() => stopwatchDisplay.value.split(':'))
 
 // 밀리초를 시:분:초 형식으로 바꿉니다. 유효하지 않은 값은 00:00:00으로 처리합니다.
 function formatTime(milliseconds) {
@@ -77,14 +79,14 @@ async function startStopwatch() {
 
   stopwatchStarted.value = true
   stopwatchRunning.value = true
-  stopwatchStartedAt = performance.now() - stopwatchElapsed.value
+  stopwatchStartedAt = Date.now() - stopwatchElapsed.value
   updateElapsedTime()
   stopwatchInterval = window.setInterval(updateElapsedTime, 200)
 }
 
-// performance.now()를 이용해 기준 시각부터 현재까지의 경과 밀리초를 계산합니다.
+// 현재 시각과 시작 기준 시각의 차이로 경과 밀리초를 계산합니다.
 function updateElapsedTime() {
-  stopwatchElapsed.value = performance.now() - stopwatchStartedAt
+  stopwatchElapsed.value = Math.max(0, Date.now() - stopwatchStartedAt)
 }
 
 // 실행 중인 기록을 일시정지합니다. 버튼 입력만 서버에 알리고 서버가 정지 시각을 생성합니다.
@@ -187,7 +189,7 @@ async function restoreActiveStopwatch() {
   const elapsedEnd = stoppedAt || new Date()
   const elapsed = elapsedEnd.getTime() - startDate.getTime() - accumulatedRest - currentRest
   stopwatchElapsed.value = Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0
-  stopwatchStartedAt = performance.now() - stopwatchElapsed.value
+  stopwatchStartedAt = Date.now() - stopwatchElapsed.value
   stopwatchStarted.value = true
   stopwatchRunning.value = !isRecordPaused.value && !isWaitingForDetails
   if (isWaitingForDetails) {
@@ -236,7 +238,7 @@ async function stopStopwatch() {
   } catch (error) {
     timerError.value = error.message || '타이머를 중지하지 못했습니다.'
     if (wasRunning) {
-      stopwatchStartedAt = performance.now() - stopwatchElapsed.value
+      stopwatchStartedAt = Date.now() - stopwatchElapsed.value
       stopwatchRunning.value = true
       stopwatchInterval = window.setInterval(updateElapsedTime, 200)
     }
@@ -343,6 +345,20 @@ async function cancelStopwatch() {
   }
 }
 
+function requestCancelStopwatch() {
+  if (isSavingRecord.value) return
+  cancelConfirmDialog.value?.showModal()
+}
+
+function dismissCancelConfirmation() {
+  cancelConfirmDialog.value?.close()
+}
+
+async function confirmCancelStopwatch() {
+  cancelConfirmDialog.value?.close()
+  await cancelStopwatch()
+}
+
 // 반복 타이머와 화면 상태, 랩 목록을 초기 상태로 되돌립니다.
 function resetStopwatch() {
   window.clearInterval(stopwatchInterval)
@@ -379,7 +395,11 @@ onBeforeUnmount(() => {
       <h1 id="stopwatch-title">스탑워치</h1>
 
       <div class="time" role="timer" aria-live="polite" aria-atomic="true">
-        {{ stopwatchDisplay }}
+        <span class="time-part">{{ stopwatchParts[0] }}</span>
+        <span class="time-separator">:</span>
+        <span class="time-part">{{ stopwatchParts[1] }}</span>
+        <span class="time-separator">:</span>
+        <span class="time-part">{{ stopwatchParts[2] }}</span>
       </div>
 
       <!-- 시작/중지, 랩, 일시정지/재개 버튼을 현재 상태에 따라 활성화합니다. -->
@@ -427,7 +447,7 @@ onBeforeUnmount(() => {
       ref="stopDialog"
       class="stop-dialog"
       aria-label="공부 기록 저장"
-      @cancel.prevent="cancelStopwatch"
+      @cancel.prevent="requestCancelStopwatch"
     >
       <form class="stop-dialog-content" @submit.prevent="saveStopwatch">
         <h2>공부 기록 저장</h2>
@@ -469,9 +489,19 @@ onBeforeUnmount(() => {
           <button type="submit" class="rainbow-btn" :disabled="isSavingRecord || !selectedSubjectId" autofocus>
             {{ isSavingRecord ? '저장 중...' : '저장' }}
           </button>
-          <button type="button" class="rainbow-btn" :disabled="isSavingRecord" @click="cancelStopwatch">취소</button>
+          <button type="button" class="rainbow-btn" :disabled="isSavingRecord" @click="requestCancelStopwatch">취소</button>
         </div>
       </form>
+    </dialog>
+    <dialog ref="cancelConfirmDialog" class="stop-dialog cancel-confirm-dialog" aria-labelledby="cancel-confirm-title">
+      <h2 id="cancel-confirm-title">정말 취소하시겠습니까</h2>
+      <p>취소하면 기록이 저장되지 않고 삭제됩니다.</p>
+      <div class="stop-dialog-actions">
+        <button type="button" class="rainbow-btn" :disabled="isSavingRecord" @click="confirmCancelStopwatch">
+          {{ isSavingRecord ? '삭제 중...' : '확인' }}
+        </button>
+        <button type="button" class="rainbow-btn" :disabled="isSavingRecord" @click="dismissCancelConfirmation">돌아가기</button>
+      </div>
     </dialog>
   </main>
 </template>
@@ -498,7 +528,7 @@ onBeforeUnmount(() => {
   padding: clamp(28px, 5vw, 64px);
   border: 1px solid var(--stopwatch-shell-border);
   border-radius: clamp(24px, 3vw, 40px);
-  background: var(--stopwatch-shell-background);
+  background: var(--stopwatch-panel-background);
   box-shadow: var(--stopwatch-shell-shadow);
 }
 
@@ -512,22 +542,37 @@ h1 {
 .time {
   width: min(100%, 920px);
   box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.04em;
   padding: clamp(32px, 8vh, 76px) clamp(18px, 5vw, 56px);
-  border: 2px solid #667085;
+  border: 2px solid var(--accent-border);
   border-radius: clamp(20px, 2.5vw, 32px);
-  background: #0c1119;
-  box-shadow:
-    inset 0 8px 24px rgba(0, 0, 0, 0.55),
-    0 10px 24px rgba(0, 0, 0, 0.2);
-  color: #d9ffe5;
-  font-family: 'Courier New', monospace;
-  font-size: clamp(52px, 10vw, 142px);
-  font-weight: 700;
+  background: var(--stopwatch-timer-surface);
+  box-shadow: none;
+  font-family: inherit;
+  font-size: clamp(52px, 8.125vw, 104px);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   text-align: center;
   letter-spacing: 0.04em;
-  text-shadow: 0 0 20px rgba(74, 222, 128, 0.28);
+  text-shadow: none;
+}
+
+.time-part {
+  background: var(--stopwatch-number-gradient);
+  background-clip: text;
+  color: transparent;
+  font-weight: 700;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.time-separator {
+  color: var(--accent-light);
+  font-size: 0.6923em;
+  font-weight: 700;
 }
 
 /* 주요 조작 버튼을 같은 너비의 세 열로 배치합니다. */
@@ -548,8 +593,30 @@ h1 {
   font-weight: 700;
 }
 
+.stopwatch-shell .actions .control-button:nth-child(1) {
+  border: 0;
+  border-radius: 12px;
+  background: var(--stopwatch-button-gradient);
+  color: var(--ppt-white);
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--primary-color) 18%, transparent);
+}
+
+.stopwatch-shell .actions .control-button:nth-child(2) {
+  border: 1px solid var(--accent-border);
+  border-radius: 12px;
+  background: var(--ppt-lap-surface);
+  color: var(--primary-color);
+}
+
+.stopwatch-shell .actions .control-button:nth-child(3) {
+  border: 1px solid var(--accent-border);
+  border-radius: 12px;
+  background: var(--ppt-pause-surface);
+  color: var(--muted-color);
+}
+
 .control-button:focus-visible {
-  outline: 3px solid #f8fafc;
+  outline: 3px solid #ffffff;
   outline-offset: 3px;
 }
 
@@ -559,7 +626,7 @@ h1 {
 
 /* 타이머 요청 실패 안내와 랩 기록 목록의 배치 및 가독성을 설정합니다. */
 .timer-error {
-  color: #c62828;
+  color: var(--danger-color);
   font-weight: 700;
   text-align: center;
 }
@@ -615,6 +682,7 @@ h1 {
     border-radius: 18px;
     font-size: clamp(40px, 14vw, 68px);
     letter-spacing: 0;
+    gap: 0.02em;
   }
 
   .actions {
@@ -635,20 +703,21 @@ h1 {
 .stop-dialog {
     /* 팝업 크기, 스크롤, 테마 색상은 공용 라이트/다크 모드 변수를 따릅니다. */
     width: min(600px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
     max-height: calc(100dvh - 32px);
     box-sizing: border-box;
     margin: auto;
     padding: 40px 32px;
     overflow-y: auto;
-    border: 2px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+    border: 2px solid var(--popup-border);
     border-radius: 48px;
-    background: var(--surface-color);
-    color: var(--text-color);
-    box-shadow: 0 24px 64px color-mix(in srgb, var(--text-color) 22%, transparent);
+    background: var(--popup-surface);
+    color: var(--popup-text);
+    box-shadow: var(--glass-shadow);
 }
 
 .stop-dialog::backdrop {
-    background: rgb(0 0 0 / 55%);
+    background: var(--popup-backdrop);
 }
 
 .stop-dialog-content {
@@ -664,13 +733,15 @@ h1 {
     display: block;
     box-sizing: border-box;
     padding: 24px 8px;
-    border: 2px solid color-mix(in srgb, var(--text-color) 28%, transparent);
+    border: 2px solid var(--popup-border);
     border-radius: 24px;
     text-align: center;
     font-size: 32px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
+    background: var(--popup-field-surface);
+    color: var(--popup-text);
 }
 
 .subject-controls {
@@ -692,10 +763,10 @@ h1 {
     width: 100%;
     box-sizing: border-box;
     padding: 10px 12px;
-    border: 1px solid color-mix(in srgb, var(--text-color) 28%, transparent);
+    border: 1px solid var(--popup-border);
     border-radius: 8px;
-    background: var(--bg-color);
-    color: var(--text-color);
+    background: var(--popup-field-surface);
+    color: var(--popup-text);
     font: inherit;
     resize: vertical;
 }
@@ -704,10 +775,10 @@ h1 {
 .subject-select {
     height: 36px;
     box-sizing: border-box;
-    border: 1px solid color-mix(in srgb, var(--text-color) 28%, transparent);
+    border: 1px solid var(--popup-border);
     border-radius: 0;
-    background: var(--bg-color);
-    color: var(--text-color);
+    background: var(--popup-field-surface);
+    color: var(--popup-text);
     font: inherit;
     opacity: 1;
     cursor: pointer;
@@ -718,6 +789,12 @@ h1 {
     padding: 0;
     font-size: 24px;
     line-height: 1;
+}
+
+.stop-dialog .subject-add {
+    border-color: var(--stopwatch-popup-button-border);
+    background: var(--stopwatch-popup-button-background);
+    color: var(--stopwatch-popup-button-text);
 }
 
 .subject-select {
@@ -747,10 +824,10 @@ h1 {
     height: 36px;
     box-sizing: border-box;
     padding: 0 10px;
-    border: 1px solid color-mix(in srgb, var(--text-color) 28%, transparent);
+    border: 1px solid var(--popup-border);
     border-radius: 6px;
-    background: var(--bg-color);
-    color: var(--text-color);
+    background: var(--popup-field-surface);
+    color: var(--popup-text);
     font: inherit;
 }
 
@@ -758,9 +835,9 @@ h1 {
     width: 44px;
     height: 36px;
     padding: 2px;
-    border: 1px solid color-mix(in srgb, var(--text-color) 28%, transparent);
+    border: 1px solid var(--popup-border);
     border-radius: 6px;
-    background: var(--bg-color);
+    background: var(--popup-field-surface);
     cursor: pointer;
 }
 
@@ -773,7 +850,7 @@ h1 {
 
 .dialog-error {
     margin: 0;
-    color: #c62828;
+    color: var(--danger-color);
     font-weight: 700;
 }
 
@@ -790,6 +867,13 @@ h1 {
     color: var(--text-color);
     font: inherit;
     cursor: pointer;
+}
+
+.stop-dialog button.rainbow-btn {
+    border: 1px solid var(--stopwatch-popup-button-border);
+    border-radius: 12px;
+    background: var(--stopwatch-popup-button-background);
+    color: var(--stopwatch-popup-button-text);
 }
 
 .stop-dialog-actions button:focus-visible {

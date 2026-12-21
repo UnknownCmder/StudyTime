@@ -21,6 +21,7 @@ const visibleDateRange = computed(() => {
 })
 const today = new Date()
 const records = ref([])
+const userSubjects = ref([])
 const isLoading = ref(false)
 const loadError = ref('')
 let latestRecordsRequest = 0
@@ -66,7 +67,9 @@ async function loadRecords() {
 
 onMounted(async () => {
   try {
-    if (await fetchLoginStatus()) await loadRecords()
+    if (await fetchLoginStatus()) {
+      await Promise.all([loadRecords(), loadSubjects()])
+    }
   } catch (error) {
     loadError.value = error.message || '로그인 상태를 확인하지 못했습니다.'
   }
@@ -80,6 +83,16 @@ function changeMonth(offset) {
   )
   openWeek.value = null
   loadRecords()
+}
+
+async function loadSubjects() {
+  const response = await fetch('/api/studyRecord/subjects', { credentials: 'include' })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.message || '과목 목록을 불러오지 못했습니다.')
+  userSubjects.value = data.map(subject => ({
+    name: subject.subject_name,
+    color: subject.subject_color,
+  }))
 }
 
 function formatDatabaseDateTime(date, endOfDay) {
@@ -199,9 +212,7 @@ function formatDuration(seconds = 0) {
  *    과목 이름을 가나다순으로 정렬해 팔레트 색을 차례로 배정 (과목 10개까지 서로 다른 색)
  * ========================================================= */
 const subjects = computed(() => {
-  const colorsByName = new Map(records.value.map(record => [record.subject, record.color]))
-  const names = [...colorsByName.keys()].sort((a, b) => a.localeCompare(b, 'ko'))
-  return names.map(name => ({ name, color: colorsByName.get(name) }))
+  return [...userSubjects.value].sort((a, b) => a.name.localeCompare(b.name, 'ko'))
 })
 
 const subjectColor = computed(() => new Map(subjects.value.map(s => [s.name, s.color])))
@@ -303,7 +314,7 @@ function buildWeeks(year, month) {
 /* =========================================================
  * 6. 타임라인 (크기 · 시간 눈금 · 공부 막대 위치)
  * ========================================================= */
-const ROW_H = 45                          // 30분 눈금 간격(px): 달력 눈금과 펼침 높이가 함께 사용
+const ROW_H = 22.5                        // 30분 눈금 간격(px): 기존 높이의 절반
 const SLOT_COUNT = 48                     // 24시간 / 30분 = 48칸
 const TRACK_HEIGHT = ROW_H * SLOT_COUNT   // 주 펼침 높이 = 30분 간격 × 48칸
 
@@ -323,7 +334,7 @@ function blockStyle({ start, end, color }) {
   return {
     top: (start / 30) * ROW_H + 'px',
     height: ((end - start) / 30) * ROW_H + 'px',
-    '--block-color': color,
+    '--block-color': color || 'var(--primary-color)',
   }
 }
 
@@ -477,8 +488,6 @@ function dayTotal(sessions) {
 
       <p v-if="isLoading" class="record-status" role="status">공부 기록을 불러오는 중입니다.</p>
       <p v-else-if="loadError" class="record-status error" role="alert">{{ loadError }}</p>
-      <p v-else-if="records.length === 0" class="record-status">저장된 공부 기록이 없습니다.</p>
-
       <!-- ===== 월간 캘린더 ===== -->
       <div class="calendar">
         <!-- 요일 헤더 -->
@@ -656,7 +665,8 @@ function dayTotal(sessions) {
     </dialog>
 
     <dialog ref="deleteConfirmDialog" class="record-confirm-dialog" aria-labelledby="delete-confirm-title">
-      <h2 id="delete-confirm-title">진짜 삭제하시겠습니까?</h2>
+      <h2 id="delete-confirm-title">정말 삭제하시겠습니까?</h2>
+      <p>삭제한 기록은 복구할 수 없습니다.</p>
       <div class="record-dialog-actions">
         <button type="button" class="delete-record-button" :disabled="isDeletingRecord" @click="deleteSelectedRecord">
           {{ isDeletingRecord ? '삭제 중...' : '수락' }}
@@ -679,7 +689,7 @@ function dayTotal(sessions) {
   padding: 24px;
   background-color: var(--bg-color);
   color: var(--text-color);
-  font-family: 'Arial', sans-serif;
+  font-family: inherit;
   /* 브라우저 자동 스크롤 보정이 펼침 스크롤과 겹치지 않게 끔 */
   overflow-anchor: none;
 }
@@ -688,20 +698,20 @@ function dayTotal(sessions) {
   width: 100%;
   max-width: 820px;
   background-color: var(--surface-color);
-  border: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
-  border-radius: 16px;
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--text-color) 10%, transparent);
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  box-shadow: var(--glass-shadow);
   padding: 24px 28px 24px;
 }
 
 .record-status {
   margin: 0 0 16px;
-  color: color-mix(in srgb, var(--text-color) 72%, transparent);
+  color: var(--muted-color);
   text-align: center;
 }
 
 .record-status.error {
-  color: #c62828;
+  color: var(--danger-color);
 }
 
 /* =========================================================
@@ -719,7 +729,7 @@ function dayTotal(sessions) {
   margin: 0;
   min-width: 88px;
   text-align: center;
-  font-size: 30px;
+  font-size: 24px;
   font-weight: 800;
   color: var(--text-color);
 }
@@ -730,7 +740,7 @@ function dayTotal(sessions) {
   justify-content: center;
   width: 40px;
   height: 40px;
-  border: 1px solid color-mix(in srgb, var(--text-color) 22%, transparent);
+  border: 1px solid var(--border-color);
   border-radius: 50%;
   background-color: var(--bg-color);
   color: var(--text-color);
@@ -742,38 +752,27 @@ function dayTotal(sessions) {
 .week-toggle.rainbow-btn {
   box-sizing: border-box;
   padding: 3px;
-  border: 0;
-  border-left: 3px solid var(--block-color);
+  border: 1px solid var(--primary-color);
   border-radius: 50%;
-  background-color: transparent;
-}
-
-.nav-btn.rainbow-btn::before,
-.week-toggle.rainbow-btn::before {
-  inset: 3px;
-  border-radius: 50%;
-  background: var(--bg-color);
-}
-
-.nav-btn.rainbow-btn:hover::before,
-.week-toggle.rainbow-btn:hover::before,
-.week.open .week-toggle.rainbow-btn.clicked::before,
-.nav-btn.rainbow-btn:active::before,
-.week-toggle.rainbow-btn:active::before {
-  background: var(--rainbow-btn-hover-background);
+  background: #fff;
+  color: var(--primary-color);
 }
 
 .nav-btn.rainbow-btn:hover,
+.nav-btn.rainbow-btn:active,
 .week-toggle.rainbow-btn:hover,
+.week-toggle.rainbow-btn:active,
 .week.open .week-toggle.rainbow-btn {
-  border-color: transparent;
-  color: #ffffff;
+  border-color: var(--primary-color);
+  background: var(--accent-soft);
+  color: var(--primary-color);
 }
 
-.nav-btn.rainbow-btn:active,
-.week-toggle.rainbow-btn:active {
-  transform: scale(0.94);
-  filter: drop-shadow(0 0 8px #a855f7);
+@media (hover: hover) and (pointer: fine) {
+  .nav-btn.rainbow-btn:hover,
+  .week-toggle.rainbow-btn:hover {
+    transform: scale(0.98);
+  }
 }
 
 /* =========================================================
@@ -798,7 +797,7 @@ function dayTotal(sessions) {
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  border: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+  border: 1px solid var(--border-color);
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
@@ -818,9 +817,9 @@ function dayTotal(sessions) {
  * ========================================================= */
 .calendar {
   --calendar-columns: 56px repeat(7, minmax(0, 1fr));
-  border: 1px solid color-mix(in srgb, var(--text-color) 16%, transparent);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
-  background: var(--stopwatch-shell-background);
+  background: var(--calendar-surface);
   overflow: hidden;
 }
 
@@ -831,7 +830,7 @@ function dayTotal(sessions) {
 
 /* 요일 헤더 */
 .cal-head {
-  border-bottom: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .cal-head .dow {
@@ -839,19 +838,19 @@ function dayTotal(sessions) {
   text-align: center;
   font-size: 13px;
   font-weight: 700;
-  color: color-mix(in srgb, var(--text-color) 62%, transparent);
+  color: var(--muted-color);
 }
 
 .cal-head .dow.sun {
-  color: #e5484d;
+  color: var(--danger-color);
 }
 
 .cal-head .dow.sat {
-  color: #3b6fe0;
+  color: var(--primary-color);
 }
 
 .week + .week {
-  border-top: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
+  border-top: 1px solid var(--border-color);
 }
 
 /* 날짜 칸 */
@@ -862,13 +861,14 @@ function dayTotal(sessions) {
   gap: 6px;
   min-height: 72px;
   padding: 8px;
-  border-left: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent);
+  border-left: 1px solid var(--border-color);
+  background-color: var(--calendar-cell-background);
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
 
 .cal-cell:hover {
-  background-color: color-mix(in srgb, var(--primary-color) 8%, var(--surface-color));
+  background-color: var(--calendar-cell-hover);
 }
 
 .cal-cell:focus-visible {
@@ -885,11 +885,11 @@ function dayTotal(sessions) {
 }
 
 .cal-cell.sun .dom {
-  color: #e5484d;
+  color: var(--danger-color);
 }
 
 .cal-cell.sat .dom {
-  color: #3b6fe0;
+  color: var(--primary-color);
 }
 
 .cal-cell.muted .dom {
@@ -897,7 +897,7 @@ function dayTotal(sessions) {
 }
 
 .cal-cell.today {
-  background-color: color-mix(in srgb, var(--primary-color) 10%, var(--surface-color));
+  background-color: var(--calendar-cell-today);
 }
 
 .cal-cell.today .dom {
@@ -915,7 +915,7 @@ function dayTotal(sessions) {
 .cal-cell .sum {
   font-size: 11px;
   font-weight: 700;
-  color: var(--primary-color);
+  color: var(--calendar-time-color);
 }
 
 /* =========================================================
@@ -925,7 +925,7 @@ function dayTotal(sessions) {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-right: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
+  border-right: 1px solid var(--border-color);
 }
 
 .week-toggle {
@@ -934,7 +934,7 @@ function dayTotal(sessions) {
   justify-content: center;
   width: 30px;
   height: 30px;
-  border: 1px solid color-mix(in srgb, var(--text-color) 22%, transparent);
+  border: 1px solid var(--border-color);
   border-radius: 50%;
   background-color: var(--bg-color);
   color: var(--text-color);
@@ -944,9 +944,9 @@ function dayTotal(sessions) {
 
 .week-toggle:hover,
 .week.open .week-toggle {
-  background-color: var(--primary-color);
+  background-color: var(--calendar-cell-today);
   border-color: var(--primary-color);
-  color: #ffffff;
+  color: var(--primary-color);
 }
 
 /* 화살표 회전: 패널 펼침과 같은 시간 · 같은 곡선 */
@@ -990,7 +990,7 @@ function dayTotal(sessions) {
 /* 왼쪽 시간 축 */
 .axis {
   position: relative;
-  border-right: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
+  border-right: 1px solid var(--border-color);
 }
 
 .axis-mark {
@@ -998,51 +998,51 @@ function dayTotal(sessions) {
   right: 6px;
   transform: translateY(-50%);
   font-size: 10px;
-  color: color-mix(in srgb, var(--text-color) 48%, transparent);
+  color: var(--calendar-time-color);
   white-space: nowrap;
 }
 
 .axis-mark.hour {
-  color: color-mix(in srgb, var(--text-color) 74%, transparent);
+  color: var(--calendar-time-color);
   font-weight: 700;
 }
 
 /* 요일별 컬럼 */
 .day-col {
   position: relative;
-  border-left: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent);
+  border-left: 1px solid var(--border-color);
   /* 30분(연한 선) / 1시간(진한 선) 눈금 */
   background-image:
-    repeating-linear-gradient(to bottom, color-mix(in srgb, var(--text-color) 18%, transparent) 0, color-mix(in srgb, var(--text-color) 18%, transparent) 1px, transparent 1px, transparent var(--hour-height)),
-    repeating-linear-gradient(to bottom, color-mix(in srgb, var(--text-color) 9%, transparent) 0, color-mix(in srgb, var(--text-color) 9%, transparent) 1px, transparent 1px, transparent var(--row-height));
+    repeating-linear-gradient(to bottom, var(--border-color) 0, var(--border-color) 1px, transparent 1px, transparent var(--hour-height)),
+    repeating-linear-gradient(to bottom, rgba(225, 234, 252, 0.5) 0, rgba(225, 234, 252, 0.5) 1px, transparent 1px, transparent var(--row-height));
 }
 
 .day-col.today {
-  background-color: color-mix(in srgb, var(--primary-color) 5%, var(--surface-color));
+  background-color: var(--calendar-cell-today);
 }
 
 .day-col.muted {
-  background-color: color-mix(in srgb, var(--text-color) 5%, var(--surface-color));
+  background-color: var(--surface-color);
 }
 
 /* 과목별 공부 막대 (배경색은 과목 색으로 인라인 지정) */
 .study-block {
   position: absolute;
-  left: 3px;
-  right: 3px;
-  border: 0;
+  left: 0;
+  right: 0;
+  border: 1px solid var(--block-color);
   display: flex;
   flex-direction: column;
   padding: 2px 4px;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--block-color) 26%, var(--surface-color));
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--text-color) 30%, transparent);
+  background: var(--block-color);
+  box-shadow: 0 1px 2px var(--ppt-shadow);
   overflow: hidden;
-  color: #ffffff;
+  color: var(--text-color);
   font-family: inherit;
   text-align: left;
   line-height: 1.2;
-  white-space: nowrap;
+  white-space: normal;
   cursor: pointer;
   appearance: none;
 }
@@ -1054,11 +1054,12 @@ function dayTotal(sessions) {
 }
 
 .block-time {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 9px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(6px, 1.5vw, 9px);
   font-weight: 700;
   opacity: 0.9;
+  line-height: 1.05;
 }
 
 /* =========================================================
@@ -1071,25 +1072,26 @@ function dayTotal(sessions) {
 
 .legend-text {
   font-size: 12px;
-  color: color-mix(in srgb, var(--text-color) 62%, transparent);
+  color: var(--muted-color);
 }
 
 .record-dialog,
 .record-confirm-dialog {
   width: min(440px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
   box-sizing: border-box;
   margin: auto;
   padding: 24px;
-  border: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+  border: 1px solid var(--popup-border);
   border-radius: 16px;
-  background: var(--surface-color);
-  color: var(--text-color);
-  box-shadow: 0 20px 60px color-mix(in srgb, var(--text-color) 24%, transparent);
+  background: var(--popup-surface);
+  color: var(--popup-text);
+  box-shadow: var(--glass-shadow);
 }
 
 .record-dialog::backdrop,
 .record-confirm-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.48);
+  background: var(--popup-backdrop);
 }
 
 .record-dialog h2,
@@ -1119,7 +1121,7 @@ function dayTotal(sessions) {
   width: 36px;
   height: 36px;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+  border: 1px solid var(--border-color);
   border-radius: 9px;
   background: var(--bg-color);
   color: var(--text-color);
@@ -1147,10 +1149,10 @@ function dayTotal(sessions) {
   width: 100%;
   min-width: 0;
   padding: 8px;
-  border: 1px solid color-mix(in srgb, var(--text-color) 20%, transparent);
+  border: 1px solid var(--popup-border);
   border-radius: 8px;
-  background: var(--bg-color);
-  color: var(--text-color);
+  background: var(--popup-field-surface);
+  color: var(--popup-text);
   font: inherit;
 }
 
@@ -1162,7 +1164,7 @@ function dayTotal(sessions) {
 }
 
 .record-details dt {
-  color: color-mix(in srgb, var(--text-color) 68%, transparent);
+  color: var(--muted-color);
   font-weight: 700;
 }
 
@@ -1191,7 +1193,7 @@ function dayTotal(sessions) {
 
 .record-dialog-error {
   margin: 16px 0 0;
-  color: #c62828;
+  color: var(--danger-color);
   font-weight: 700;
 }
 
@@ -1206,7 +1208,7 @@ function dayTotal(sessions) {
   min-width: 88px;
   min-height: 40px;
   padding: 8px 14px;
-  border: 1px solid color-mix(in srgb, var(--text-color) 24%, transparent);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: var(--bg-color);
   color: var(--text-color);
@@ -1216,8 +1218,8 @@ function dayTotal(sessions) {
 }
 
 .record-dialog-actions .delete-record-button {
-  border-color: #c62828;
-  background: #c62828;
+  border-color: var(--danger-color);
+  background: var(--danger-color);
   color: #ffffff;
 }
 
@@ -1301,7 +1303,8 @@ function dayTotal(sessions) {
 
   .record-dialog,
   .record-confirm-dialog {
-    width: calc(100vw - 24px);
+    width: calc(100vw - 32px);
+    max-width: calc(100vw - 32px);
     max-height: calc(100dvh - 24px);
     overflow-y: auto;
     padding: 18px;

@@ -2,16 +2,23 @@
 import { onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useAuth } from './composables/useAuth'
+import { isStudyDemo } from './utils/studyDemo'
+// [DB 전환] 이 파일의 메뉴·세션·로그인 버튼을 아래 안내대로 교체한 뒤 위 import 한 줄을 삭제합니다.
 
 const sidebarList = [
     { name: '홈', path: '/' },
     { name: '스탑워치', path: '/stopwatch' },
     { name: '공부기록', path: '/record' },
+    { name: '공부통계', path: '/stats' },
     { name: '공부계획', path: '/plan' },
-    { name: '설정', path: '/' },
+    { name: '설정', path: '/setting' },
 ]
 
 const isSidebarOpen = ref(true)
+// DB 없이 작동하는 예시 모드에서는 배열로 확인할 수 있는 두 화면만 메뉴에 표시합니다.
+const visibleMenu = isStudyDemo ? sidebarList.filter(item => ['홈', '공부통계'].includes(item.name)) : sidebarList
+// [DB 전환] 위 visibleMenu 선언을 다음 줄로 교체합니다.
+// const visibleMenu = sidebarList // 서버 모드에서는 전체 메뉴를 사이드바에 표시합니다.
 const sidebarRef = ref(null)
 const router = useRouter()
 const { isLoggedIn, isLoginLoading, fetchLoginStatus, logout } = useAuth()
@@ -50,7 +57,10 @@ async function handleAuthButtonClick() {
     }
 }
 
-onMounted(fetchLoginStatus)
+// 배열 예시에서는 인증 서버에 접속할 필요가 없습니다.
+if (!isStudyDemo) onMounted(fetchLoginStatus)
+// [DB 전환] 위 조건문을 다음 줄로 교체하면 앱 시작 시 로그인 세션을 확인합니다.
+// onMounted(fetchLoginStatus)
 </script>
 
 <template>
@@ -61,14 +71,17 @@ onMounted(fetchLoginStatus)
             ☰ </button>
         <h1 class="logo">StudyTime</h1>
         </div>
-        <button id="btnLogin" type="button" :disabled="isLoginLoading" @click="handleAuthButtonClick">
+        <button v-if="!isStudyDemo" id="btnLogin" type="button" :disabled="isLoginLoading" @click="handleAuthButtonClick">
+            <!-- [DB 전환] 위 button 시작 태그만 다음 줄로 교체합니다.
+            <button id="btnLogin" type="button" :disabled="isLoginLoading" @click="handleAuthButtonClick">
+            -->
             {{ isLoggedIn ? '로그아웃' : '로그인' }}
         </button>
     </header>
 
     <nav id="sidebar" ref="sidebarRef" class="sidebar" :class="{ closed: !isSidebarOpen }">
         <ul class="menu-list">
-        <li v-for="site in sidebarList" :key="site.name">
+        <li v-for="site in visibleMenu" :key="site.name">
             <RouterLink :to="site.path" @click="closeMobileSidebar">{{ site.name }}</RouterLink>
         </li>
         </ul>
@@ -90,12 +103,13 @@ onMounted(fetchLoginStatus)
     padding: 0;
     box-sizing: border-box;
     color: var(--text-color);
-    font-family: 'Arial', sans-serif;
+    font-family: inherit;
   overflow: hidden; /* 스크롤바 관리 */
 
     display: grid;
     grid-template-columns: 250px 1fr;
     grid-template-rows: 60px 1fr;
+    transition: grid-template-columns 0.3s ease;
 }
 
 /* --- 상단 헤더 스타일 --- */
@@ -104,9 +118,9 @@ onMounted(fetchLoginStatus)
     grid-row: 1 / 2;
 
     display: flex;
-    background-color: var(--surface-color);
+    background-color: var(--sidebar-surface);
     color: var(--text-color);
-    border-bottom: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
+    border-bottom: 1px solid var(--border-color);
     align-items: center;
     justify-content: space-between;
     padding: 0 20px;
@@ -133,7 +147,7 @@ onMounted(fetchLoginStatus)
     font-weight: bold;
     padding: 8px 15px;
     border-radius: 4px;
-    background-color: var(--surface-color);
+    background-color: var(--bg-color);
     text-decoration: none;
     transition: background-color 0.3s ease;
 }
@@ -168,8 +182,8 @@ onMounted(fetchLoginStatus)
     grid-column: 1 / 2;
     grid-row: 2 / 3;
     height: 100%;
-    background-color: var(--surface-color);
-    border-right: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
+    background-color: var(--sidebar-surface);
+    border-right: 1px solid var(--border-color);
     transition: transform 0.3s ease; /* 부드러운 이동 효과 */
     overflow-y: auto;
     
@@ -189,12 +203,18 @@ onMounted(fetchLoginStatus)
     text-decoration: none;
     color: var(--text-color);
     font-weight: bold;
-    border-bottom: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
+    border-bottom: 1px solid var(--border-color);
 }
 
 .menu-list li a:hover {
     color: var(--text-color);
-    background-color: var(--bg-color);
+    background-color: var(--surface-soft);
+}
+
+.menu-list li a.router-link-active,
+.menu-list li a.router-link-active:hover {
+    color: #ffffff;
+    background: var(--sidebar-gradient);
 }
 
 /* --- 메인 콘텐츠 스타일 --- */
@@ -204,6 +224,26 @@ onMounted(fetchLoginStatus)
     padding: 20px;
     overflow-y: auto; /* 내용이 많으면 스크롤 */
     background-color: var(--bg-color);
+    min-width: 0;
+    transition: padding 0.3s ease;
+}
+
+@media (min-width: 769px) {
+    .app:has(.sidebar.closed) {
+        grid-template-columns: 0px minmax(0, 1fr);
+    }
+
+    .sidebar.closed {
+        transform: translateX(-100%);
+    }
+
+    .sidebar.closed .menu-list {
+        visibility: hidden;
+    }
+
+    .main-content {
+        grid-column: 2;
+    }
 }
 
 .login-required-message {
@@ -222,7 +262,7 @@ onMounted(fetchLoginStatus)
 
 /* 1. 사이드바가 닫혔을 때 */
 .sidebar.closed {
-    transform: translateX(-250px); /* 너비만큼 왼쪽으로 이동하여 숨김 */
+    transform: translateX(-100%);
 }
 
 /* --- 반응형 (모바일) --- */

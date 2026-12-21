@@ -19,8 +19,9 @@ export default defineConfig({
     outDir: '../backend/public'
   },
   server: {
+    host: '0.0.0.0',
     proxy: {
-      '/api': 'http://localhost:8080',
+      '/api': process.env.API_PROXY_TARGET || 'http://localhost:8080',
     },
   },
 })

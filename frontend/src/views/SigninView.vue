@@ -137,7 +137,7 @@ onMounted(async () => {
 
 .error-message {
     margin-bottom: 12px;
-    color: #c62828;
+    color: var(--danger-color);
     font-weight: 700;
 }
 

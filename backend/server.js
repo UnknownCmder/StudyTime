@@ -7,6 +7,7 @@ const path = require('path')
 dotenv.config({ path: path.join(__dirname, '.env') }); //환경 변수 로드
 // DB 모듈이 환경 변수로 연결 풀을 구성하므로 .env 로딩 뒤에 불러옵니다.
 const { pool } = require('./database/connectDB')
+const { resetExpiredRankTimes } = require('./database/db')
 const sessionMiddleware = require('./session')()
 
 const port = process.env.PORT || 8080
@@ -26,18 +27,34 @@ const signup = require('./routes/signup');
 const emailVerification = require('./routes/emailVerification');
 const studyRecord = require('./routes/studyRecord');
 const studyPlan = require('./routes/studyPlan');
+const studyStats = require('./routes/studyStats'); // 홈 순위 및 개인 공부 통계 API입니다.
 
 app.use('/api/signin', signin); // 로그인, 로그아웃 및 로그인 상태 API
 app.use('/api/signup', signup);
 app.use('/api/email-verification', emailVerification);
 app.use('/api/studyRecord', studyRecord);
 app.use('/api/studyPlan', studyPlan);
+app.use('/api/studyStats', studyStats);
 app.use('/', index);
 
 // 테이블이나 컬럼은 생성하지 않고, 설정한 MySQL 서버/DB에 연결할 수 있는지만 확인합니다.
 // 접속 설정이 틀리거나 DB가 꺼져 있으면 HTTP 서버를 열지 않고 오류를 표시합니다.
 pool.query('SELECT 1')
-    .then(() => {
+    .then(async () => {
+        try {
+            await resetExpiredRankTimes()
+            // 자정 경계에서 최대 1분 안에 일간·월간 누계를 초기화합니다.
+            setInterval(() => {
+                resetExpiredRankTimes().catch((error) => {
+                    console.error('Failed to reset rank times:', error.message)
+                })
+            }, 60_000)
+        } catch (error) {
+            console.error('Failed to initialize rank times:', error.message)
+            await pool.end()
+            process.exitCode = 1
+            return
+        }
         // DB 연결 확인에 성공한 경우 API 요청을 받기 시작합니다.
         app.listen(port, () => {
             console.log(`Server is running on http://localhost:${port}`)
@@ -45,7 +62,11 @@ pool.query('SELECT 1')
     })
     .catch(async (error) => {
         // 테이블 생성 오류가 아니라 MySQL 접속 오류입니다. 연결 풀을 닫고 실패 상태로 끝냅니다.
-        console.error('Failed to connect to MySQL database:', error.message)
+        // 여러 주소에 대한 연결이 모두 거절되면 message가 비어 있을 수 있어 오류 코드도 표시합니다.
+        console.error('MySQL 연결 실패:', error.code || error.name, error.message)
+        if (error.code === 'ECONNREFUSED') {
+            console.error('backend/.env의 DB_HOST와 DB_PORT를 확인하세요. 지정한 주소에서 MySQL이 연결을 받지 않았습니다.')
+        }
         await pool.end()
         process.exitCode = 1
     })
