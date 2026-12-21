@@ -9,10 +9,11 @@ services:
       - mysql_data:/var/lib/mysql
       - ./backend/database/database.sql:/docker-entrypoint-initdb.d/01-database.sql:ro
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p$${MYSQL_ROOT_PASSWORD}"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
+    test: ["CMD-SHELL", "mysql -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" \"$$MYSQL_DATABASE\" -e 'SELECT 1'"]
+    interval: 5s
+    timeout: 5s
+    retries: 20
+    start_period: 30s
 
   backend:
     image: node:22-alpine
