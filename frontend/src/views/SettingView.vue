@@ -739,15 +739,20 @@ function saveProfile() {
 
 .profile-dialog {
   width: min(480px, calc(100vw - 32px));
-  border: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+  border: 1px solid var(--popup-border);
   border-radius: 8px;
   padding: 20px;
-  background: var(--surface-color);
-  color: var(--text-color);
+  background: var(--popup-surface);
+  color: var(--popup-text);
+}
+
+.profile-dialog .profile-avatar {
+  border-color: var(--popup-border);
+  background: var(--surface-soft);
 }
 
 .profile-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--popup-backdrop);
 }
 
 .dialog-heading,
@@ -776,11 +781,11 @@ function saveProfile() {
 .field input {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+  border: 1px solid var(--popup-border);
   border-radius: 6px;
   padding: 10px 12px;
-  background: var(--bg-color);
-  color: var(--text-color);
+  background: var(--popup-field-surface);
+  color: var(--popup-text);
   font: inherit;
 }
 
@@ -795,7 +800,7 @@ function saveProfile() {
 
 .subject-list {
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
+  border: 1px solid var(--popup-border);
   border-radius: 8px;
 }
 
@@ -806,7 +811,7 @@ function saveProfile() {
   gap: 12px;
   min-height: 64px;
   padding: 10px 12px;
-  border-bottom: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent);
+  border-bottom: 1px solid var(--popup-border);
 }
 
 .subject-row:last-child {
@@ -834,6 +839,10 @@ function saveProfile() {
   color: var(--primary-color);
   font-size: 11px;
   font-weight: 700;
+}
+
+.profile-dialog .subject-name small {
+  color: var(--popup-muted);
 }
 
 .subject-default,

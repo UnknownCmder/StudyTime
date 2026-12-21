@@ -1208,15 +1208,19 @@ onUnmounted(() => {
     box-sizing: border-box;
     margin: auto;
     padding: 0;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--popup-border);
     border-radius: 18px;
-    background: var(--surface-color);
-    color: var(--text-color);
+    background: var(--popup-surface);
+    color: var(--popup-text);
     box-shadow: 0 24px 70px rgba(0, 0, 0, .3);
 }
 
+.plan-dialog .eyebrow {
+    color: var(--popup-muted);
+}
+
 .plan-dialog::backdrop {
-    background: rgba(0, 0, 0, .55);
+    background: var(--popup-backdrop);
     backdrop-filter: blur(3px);
 }
 
@@ -1286,10 +1290,10 @@ onUnmounted(() => {
     width: 100%;
     height: 44px;
     padding: 0 12px;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--popup-border);
     border-radius: 9px;
-    background: var(--bg-color);
-    color: var(--text-color);
+    background: var(--popup-field-surface);
+    color: var(--popup-text);
     font: inherit;
 }
 
@@ -1307,10 +1311,10 @@ onUnmounted(() => {
     width: 100%;
     height: 44px;
     padding: 0 12px;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--popup-border);
     border-radius: 9px;
-    background: var(--bg-color);
-    color: var(--text-color);
+    background: var(--popup-field-surface);
+    color: var(--popup-text);
     font: inherit;
 }
 

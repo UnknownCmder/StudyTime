@@ -60,8 +60,8 @@ function chooseDay(day) {
 
 <style scoped>
 .date-trigger { display: inline-flex; align-items: center; gap: 10px; }
-.calendar { box-sizing: border-box; width: min(340px, calc(100% - 24px)); padding: 16px; border: 1px solid color-mix(in srgb, var(--text-color) 24%, transparent); border-radius: 16px; background: var(--surface-color); color: var(--text-color); }
-.calendar::backdrop { background: rgb(0 0 0 / 45%); }
+.calendar { box-sizing: border-box; width: min(340px, calc(100% - 24px)); padding: 16px; border: 1px solid var(--popup-border); border-radius: 16px; background: var(--popup-surface); color: var(--popup-text); }
+.calendar::backdrop { background: var(--popup-backdrop); }
 .calendar-nav { display: grid; grid-template-columns: auto auto 1fr auto auto; align-items: center; gap: 4px; text-align: center; }
 .calendar-nav button, .calendar-days button { min-height: 36px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .calendar-nav button { min-width: 32px; font-size: 20px; }

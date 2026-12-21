@@ -11,7 +11,7 @@ const sidebarList = [
     { name: '공부기록', path: '/record' },
     { name: '공부통계', path: '/stats' },
     { name: '공부계획', path: '/plan' },
-    { name: '설정', path: '/' },
+    { name: '설정', path: '/setting' },
 ]
 
 const isSidebarOpen = ref(true)

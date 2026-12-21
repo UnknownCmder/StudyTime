@@ -1082,16 +1082,16 @@ function dayTotal(sessions) {
   box-sizing: border-box;
   margin: auto;
   padding: 24px;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--popup-border);
   border-radius: 16px;
-  background: var(--surface-color);
-  color: var(--text-color);
+  background: var(--popup-surface);
+  color: var(--popup-text);
   box-shadow: var(--glass-shadow);
 }
 
 .record-dialog::backdrop,
 .record-confirm-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.48);
+  background: var(--popup-backdrop);
 }
 
 .record-dialog h2,
@@ -1149,10 +1149,10 @@ function dayTotal(sessions) {
   width: 100%;
   min-width: 0;
   padding: 8px;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--popup-border);
   border-radius: 8px;
-  background: var(--bg-color);
-  color: var(--text-color);
+  background: var(--popup-field-surface);
+  color: var(--popup-text);
   font: inherit;
 }
 

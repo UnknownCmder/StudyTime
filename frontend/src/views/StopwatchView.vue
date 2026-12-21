@@ -709,15 +709,15 @@ h1 {
     margin: auto;
     padding: 40px 32px;
     overflow-y: auto;
-    border: 2px solid var(--border-color);
+    border: 2px solid var(--popup-border);
     border-radius: 48px;
-    background: var(--surface-color);
-    color: var(--text-color);
+    background: var(--popup-surface);
+    color: var(--popup-text);
     box-shadow: var(--glass-shadow);
 }
 
 .stop-dialog::backdrop {
-    background: rgba(23, 28, 38, 0.55);
+    background: var(--popup-backdrop);
 }
 
 .stop-dialog-content {
@@ -733,15 +733,15 @@ h1 {
     display: block;
     box-sizing: border-box;
     padding: 24px 8px;
-    border: 2px solid var(--border-color);
+    border: 2px solid var(--popup-border);
     border-radius: 24px;
     text-align: center;
     font-size: 32px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
-    background: var(--ppt-gradient-90);
-    color: var(--text-color);
+    background: var(--popup-field-surface);
+    color: var(--popup-text);
 }
 
 .subject-controls {
@@ -763,10 +763,10 @@ h1 {
     width: 100%;
     box-sizing: border-box;
     padding: 10px 12px;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--popup-border);
     border-radius: 8px;
-    background: var(--bg-color);
-    color: var(--text-color);
+    background: var(--popup-field-surface);
+    color: var(--popup-text);
     font: inherit;
     resize: vertical;
 }
@@ -775,10 +775,10 @@ h1 {
 .subject-select {
     height: 36px;
     box-sizing: border-box;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--popup-border);
     border-radius: 0;
-    background: var(--bg-color);
-    color: var(--text-color);
+    background: var(--popup-field-surface);
+    color: var(--popup-text);
     font: inherit;
     opacity: 1;
     cursor: pointer;
@@ -789,6 +789,12 @@ h1 {
     padding: 0;
     font-size: 24px;
     line-height: 1;
+}
+
+.stop-dialog .subject-add {
+    border-color: var(--stopwatch-popup-button-border);
+    background: var(--stopwatch-popup-button-background);
+    color: var(--stopwatch-popup-button-text);
 }
 
 .subject-select {
@@ -818,10 +824,10 @@ h1 {
     height: 36px;
     box-sizing: border-box;
     padding: 0 10px;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--popup-border);
     border-radius: 6px;
-    background: var(--bg-color);
-    color: var(--text-color);
+    background: var(--popup-field-surface);
+    color: var(--popup-text);
     font: inherit;
 }
 
@@ -829,9 +835,9 @@ h1 {
     width: 44px;
     height: 36px;
     padding: 2px;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--popup-border);
     border-radius: 6px;
-    background: var(--bg-color);
+    background: var(--popup-field-surface);
     cursor: pointer;
 }
 
@@ -861,6 +867,13 @@ h1 {
     color: var(--text-color);
     font: inherit;
     cursor: pointer;
+}
+
+.stop-dialog button.rainbow-btn {
+    border: 1px solid var(--stopwatch-popup-button-border);
+    border-radius: 12px;
+    background: var(--stopwatch-popup-button-background);
+    color: var(--stopwatch-popup-button-text);
 }
 
 .stop-dialog-actions button:focus-visible {
