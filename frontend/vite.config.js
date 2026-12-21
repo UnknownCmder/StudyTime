@@ -20,6 +20,7 @@ export default defineConfig({
   },
   server: {
     host: '0.0.0.0',
+    allowedHosts: ['studytimemanager.kro.kr'],
     proxy: {
       '/api': process.env.API_PROXY_TARGET || 'http://localhost:8080',
     },
