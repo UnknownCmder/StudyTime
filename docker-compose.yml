@@ -29,6 +29,13 @@ services:
       DB_USER: ${DB_USER:-studytime_app}
       DB_PASSWORD: ${DB_PASSWORD:-studytime_dev_password}
       SESSION_SECRET: ${SESSION_SECRET:-studytime-local-development-secret}
+      EMAIL_CODE_SECRET: ${EMAIL_CODE_SECRET:?Set EMAIL_CODE_SECRET in the deployment environment}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
     expose:
       - "8080"
     volumes:
