@@ -9,7 +9,7 @@ services:
       MYSQL_PASSWORD: ${DB_PASSWORD:-studytime_dev_password}
       TZ: UTC
     volumes:
-      - mysql_data:/var/lib/mysql
+      - mysql_data_v2:/var/lib/mysql
       - ./backend/database/database.sql:/docker-entrypoint-initdb.d/01-database.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p$${MYSQL_ROOT_PASSWORD}"]
@@ -51,6 +51,6 @@ services:
       - backend
 
 volumes:
-  mysql_data:
+  mysql_data_v2:
   backend_node_modules:
   frontend_node_modules:
