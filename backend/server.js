@@ -7,6 +7,7 @@ const path = require('path')
 dotenv.config({ path: path.join(__dirname, '.env') }); //환경 변수 로드
 // DB 모듈이 환경 변수로 연결 풀을 구성하므로 .env 로딩 뒤에 불러옵니다.
 const { pool } = require('./database/connectDB')
+const { runMigrations } = require('./database/migrate')
 const { resetExpiredRankTimes } = require('./database/db')
 const sessionMiddleware = require('./session')()
 
@@ -37,9 +38,10 @@ app.use('/api/studyPlan', studyPlan);
 app.use('/api/studyStats', studyStats);
 app.use('/', index);
 
-// 테이블이나 컬럼은 생성하지 않고, 설정한 MySQL 서버/DB에 연결할 수 있는지만 확인합니다.
+// 서버를 열기 전에 미적용 마이그레이션과 DB 연결을 확인합니다.
 // 접속 설정이 틀리거나 DB가 꺼져 있으면 HTTP 서버를 열지 않고 오류를 표시합니다.
-pool.query('SELECT 1')
+runMigrations()
+    .then(() => pool.query('SELECT 1'))
     .then(async () => {
         try {
             await resetExpiredRankTimes()
