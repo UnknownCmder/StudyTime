@@ -153,6 +153,8 @@ CREATE TABLE `users` (
   `nickname` varchar(20) DEFAULT NULL,
   `dark_mode` tinyint(1) DEFAULT '0',
   `theme_color` int DEFAULT '0',
+  `profile_image` mediumtext DEFAULT NULL,
+  `default_subject_id` int unsigned DEFAULT NULL,
   `total_study_time` int DEFAULT NULL,
   `last_signin` date DEFAULT NULL,
   PRIMARY KEY (`id`),

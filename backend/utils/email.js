@@ -20,8 +20,8 @@ async function sendVerificationCode(email, code) {
         from: process.env.SMTP_FROM || process.env.SMTP_USER,
         to: email,
         subject: 'StudyTime 이메일 인증 코드',
-        text: `StudyTime 회원가입 인증 코드는 ${code}입니다. 이 코드는 10분 동안 유효합니다.`,
-        html: `<p>StudyTime 회원가입 인증 코드입니다.</p><p style="font-size:24px;font-weight:bold;letter-spacing:4px">${code}</p><p>이 코드는 10분 동안 유효합니다.</p>`,
+        text: `StudyTime 이메일 인증 코드는 ${code}입니다. 이 코드는 10분 동안 유효합니다.`,
+        html: `<p>StudyTime 이메일 인증 코드입니다.</p><p style="font-size:24px;font-weight:bold;letter-spacing:4px">${code}</p><p>이 코드는 10분 동안 유효합니다.</p>`,
     });
 }
 

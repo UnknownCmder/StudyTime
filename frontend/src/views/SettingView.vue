@@ -1,16 +1,25 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
+import { useAuth } from '../composables/useAuth'
 
+const { isLoggedIn, fetchLoginStatus, requestEmailVerification, verifyEmail } = useAuth()
+const isAuthLoading = ref(true)
+const settingsError = ref('')
 const profile = ref({
-  displayName: localStorage.getItem('studytime_profile_name') || 'StudyTime 사용자',
-  userId: 'study_user',
-  email: 'study@example.com',
+  displayName: '',
+  userId: '',
+  email: '',
 })
 
 const draftProfileName = ref(profile.value.displayName)
-const profileImage = ref(localStorage.getItem('studytime_profile_image') || '')
-const draftProfileImage = ref(profileImage.value)
-const profileImageError = ref('')
+const profileError = ref('')
+const newEmail = ref('')
+const emailCode = ref('')
+const emailCodeSent = ref(false)
+const isSendingEmailCode = ref(false)
+const isChangingEmail = ref(false)
+const emailChangeError = ref('')
+const emailChangeMessage = ref('')
 const themeMode = ref(localStorage.getItem('studytime_theme') === 'dark' ? 'dark' : 'light')
 const accentThemes = [
   { id: 'blue', label: '파랑' },
@@ -27,11 +36,7 @@ const editProfileDialog = ref(null)
 const subjectDialog = ref(null)
 const deleteSubjectDialog = ref(null)
 
-const subjects = ref([
-  { id: 1, subject_name: '수학', subject_color: '#4365a9' },
-  { id: 2, subject_name: '영어', subject_color: '#94b5f5' },
-  { id: 3, subject_name: '코딩', subject_color: '#afc6f6' },
-])
+const subjects = ref([])
 
 const subjectForm = ref({
   id: null,
@@ -39,16 +44,113 @@ const subjectForm = ref({
   subject_color: '#4365a9',
 })
 const subjectError = ref('')
-const defaultSubjectId = ref(Number(localStorage.getItem('studytime_default_subject') || 1))
+const defaultSubjectId = ref(null)
 
 async function loadSubjects() {
+  const response = await fetch('/api/studyRecord/subjects', { credentials: 'include' })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.message || '과목을 불러오지 못했습니다.')
+  subjects.value = Array.isArray(data) ? data : []
+}
+
+async function loadSettings() {
+  isAuthLoading.value = true
+  settingsError.value = ''
   try {
-    const response = await fetch('/api/studyRecord/subjects', { credentials: 'include' })
-    if (!response.ok) return
-    const data = await response.json()
-    if (Array.isArray(data) && data.length) subjects.value = data
-  } catch {
-    // 로그인 서버가 준비되지 않은 개발 단계에서는 기본 예시 과목을 유지합니다.
+    if (!await fetchLoginStatus()) return
+
+    const response = await fetch('/api/settings', { credentials: 'include' })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      if (response.status === 401) isLoggedIn.value = false
+      throw new Error(data.message || '설정을 불러오지 못했습니다.')
+    }
+
+    profile.value = {
+      displayName: data.nickname || data.user_text_id,
+      userId: data.user_text_id,
+      email: data.email,
+    }
+    draftProfileName.value = profile.value.displayName
+    themeMode.value = data.dark_mode ? 'dark' : 'light'
+    const colorIndex = Number(data.theme_color)
+    accentTheme.value = accentThemes[colorIndex]?.id || 'blue'
+    document.documentElement.dataset.mode = themeMode.value
+    document.documentElement.dataset.accent = accentTheme.value
+    localStorage.setItem('studytime_theme', themeMode.value)
+    localStorage.setItem('studytime_accent', accentTheme.value)
+    await loadSubjects()
+    defaultSubjectId.value = subjects.value.some(subject => subject.id === data.default_subject_id)
+      ? data.default_subject_id
+      : subjects.value[0]?.id || null
+  } catch (error) {
+    settingsError.value = error.message || '설정을 불러오지 못했습니다.'
+  } finally {
+    isAuthLoading.value = false
+  }
+}
+
+watch(newEmail, () => {
+  emailCode.value = ''
+  emailCodeSent.value = false
+  emailChangeError.value = ''
+  emailChangeMessage.value = ''
+})
+
+async function sendEmailChangeCode() {
+  const email = newEmail.value.trim().toLowerCase()
+  if (!email) {
+    emailChangeError.value = '변경할 이메일 주소를 입력해주세요.'
+    return
+  }
+
+  newEmail.value = email
+  emailChangeError.value = ''
+  emailChangeMessage.value = ''
+  isSendingEmailCode.value = true
+  try {
+    await requestEmailVerification(email)
+    emailCodeSent.value = true
+    emailChangeMessage.value = '인증 코드를 보냈습니다. 10분 안에 입력해주세요.'
+  } catch (error) {
+    emailChangeError.value = error.message || '인증 코드를 보내지 못했습니다.'
+  } finally {
+    isSendingEmailCode.value = false
+  }
+}
+
+async function verifyAndChangeEmail() {
+  const email = newEmail.value.trim().toLowerCase()
+  const code = emailCode.value.trim()
+  if (!emailCodeSent.value || !/^\d{6}$/.test(code)) {
+    emailChangeError.value = '이메일로 받은 6자리 인증 코드를 입력해주세요.'
+    return
+  }
+
+  emailChangeError.value = ''
+  emailChangeMessage.value = ''
+  isChangingEmail.value = true
+  try {
+    await verifyEmail(email, code)
+    const response = await fetch('/api/settings/email', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ email }),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(data.message || '이메일을 변경하지 못했습니다.')
+
+    profile.value.email = data.email
+    newEmail.value = ''
+    emailCode.value = ''
+    emailCodeSent.value = false
+    await nextTick()
+    emailChangeMessage.value = '이메일 주소가 변경되었습니다.'
+  } catch (error) {
+    emailChangeError.value = error.message || '이메일을 변경하지 못했습니다.'
+  } finally {
+    isChangingEmail.value = false
   }
 }
 
@@ -106,15 +208,8 @@ async function saveSubject() {
       if (response.ok) {
         const index = subjects.value.findIndex(subject => subject.id === subjectForm.value.id)
         if (index >= 0) subjects.value[index] = { ...subjects.value[index], ...data }
-      } else if (response.status !== 401) {
-        throw new Error(data.message || '과목을 수정하지 못했습니다.')
       } else {
-        const index = subjects.value.findIndex(subject => subject.id === subjectForm.value.id)
-        if (index >= 0) subjects.value[index] = {
-          ...subjects.value[index],
-          subject_name: name,
-          subject_color: subjectForm.value.subject_color,
-        }
+        throw new Error(data.message || '과목을 수정하지 못했습니다.')
       }
     } else {
       const response = await fetch('/api/studyRecord/subjects', {
@@ -129,12 +224,6 @@ async function saveSubject() {
       const data = await response.json().catch(() => ({}))
       if (response.ok) {
         subjects.value.push(data)
-      } else if (response.status === 401) {
-        subjects.value.push({
-          id: Date.now(),
-          subject_name: name,
-          subject_color: subjectForm.value.subject_color,
-        })
       } else {
         throw new Error(data.message || '과목을 추가하지 못했습니다.')
       }
@@ -168,14 +257,14 @@ async function deleteSubject() {
       credentials: 'include',
     })
     const data = await response.json().catch(() => ({}))
-    if (!response.ok && response.status !== 401) {
+    if (!response.ok) {
       throw new Error(data.message || '과목을 삭제하지 못했습니다.')
     }
 
     subjects.value = subjects.value.filter(item => item.id !== subject.id)
     if (defaultSubjectId.value === subject.id) {
       defaultSubjectId.value = subjects.value[0]?.id || null
-      localStorage.setItem('studytime_default_subject', String(defaultSubjectId.value || ''))
+      await saveDefaultSubject(defaultSubjectId.value)
     }
     closeDeleteSubject()
   } catch (error) {
@@ -183,86 +272,110 @@ async function deleteSubject() {
   }
 }
 
-function setDefaultSubject(subjectId) {
-  defaultSubjectId.value = subjectId
-  localStorage.setItem('studytime_default_subject', String(subjectId))
+async function saveDefaultSubject(subjectId) {
+  const response = await fetch('/api/settings', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ default_subject_id: subjectId }),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.message || '기본 과목을 저장하지 못했습니다.')
 }
 
-onMounted(loadSubjects)
+async function setDefaultSubject(subjectId) {
+  const previousSubjectId = defaultSubjectId.value
+  defaultSubjectId.value = subjectId
+  try {
+    await saveDefaultSubject(subjectId)
+    settingsError.value = ''
+  } catch (error) {
+    defaultSubjectId.value = previousSubjectId
+    settingsError.value = error.message
+  }
+}
+
+onMounted(loadSettings)
 
 function openEditProfile() {
   draftProfileName.value = profile.value.displayName
-  draftProfileImage.value = profileImage.value
   editProfileDialog.value?.showModal()
 }
 
 function closeEditProfile() {
   draftProfileName.value = profile.value.displayName
-  draftProfileImage.value = profileImage.value
-  profileImageError.value = ''
+  profileError.value = ''
   editProfileDialog.value?.close()
 }
 
-function handleProfileImage(event) {
-  const file = event.target.files?.[0]
-  if (!file) return
-
-  if (!file.type.startsWith('image/')) {
-    profileImageError.value = '이미지 파일만 선택할 수 있습니다.'
-    event.target.value = ''
-    return
-  }
-
-  if (file.size > 2 * 1024 * 1024) {
-    profileImageError.value = '프로필 사진은 2MB 이하로 선택해주세요.'
-    event.target.value = ''
-    return
-  }
-
-  const reader = new FileReader()
-  reader.onload = () => {
-    draftProfileImage.value = String(reader.result)
-    profileImageError.value = ''
-  }
-  reader.onerror = () => {
-    profileImageError.value = '이미지를 읽지 못했습니다.'
-  }
-  reader.readAsDataURL(file)
+async function saveAppearance() {
+  const response = await fetch('/api/settings', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({
+      dark_mode: themeMode.value === 'dark',
+      theme_color: accentThemes.findIndex(theme => theme.id === accentTheme.value),
+    }),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.message || '화면 설정을 저장하지 못했습니다.')
 }
 
-function removeProfileImage() {
-  draftProfileImage.value = ''
-  profileImageError.value = ''
-}
-
-function setTheme(mode) {
+async function setTheme(mode) {
+  const previousMode = themeMode.value
   themeMode.value = mode
   document.documentElement.dataset.mode = mode
-  localStorage.setItem('studytime_theme', mode)
+  try {
+    await saveAppearance()
+    localStorage.setItem('studytime_theme', mode)
+    settingsError.value = ''
+  } catch (error) {
+    themeMode.value = previousMode
+    document.documentElement.dataset.mode = previousMode
+    settingsError.value = error.message
+  }
 }
 
-function setAccentTheme(theme) {
+async function setAccentTheme(theme) {
+  const previousTheme = accentTheme.value
   accentTheme.value = theme
   document.documentElement.dataset.accent = theme
-  localStorage.setItem('studytime_accent', theme)
+  try {
+    await saveAppearance()
+    localStorage.setItem('studytime_accent', theme)
+    settingsError.value = ''
+  } catch (error) {
+    accentTheme.value = previousTheme
+    document.documentElement.dataset.accent = previousTheme
+    settingsError.value = error.message
+  }
 }
 
-function saveProfile() {
+async function saveProfile() {
   const displayName = draftProfileName.value.trim()
   if (!displayName) {
-    profileImageError.value = '이름을 입력해주세요.'
+    profileError.value = '이름을 입력해주세요.'
     return
   }
 
-  profile.value.displayName = displayName
-  localStorage.setItem('studytime_profile_name', displayName)
-  profileImage.value = draftProfileImage.value
-  if (profileImage.value) {
-    localStorage.setItem('studytime_profile_image', profileImage.value)
-  } else {
-    localStorage.removeItem('studytime_profile_image')
+  try {
+    const response = await fetch('/api/settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ nickname: displayName }),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(data.message || '프로필을 저장하지 못했습니다.')
+
+    profile.value.displayName = data.nickname || data.user_text_id
+    localStorage.setItem('studytime_profile_name', profile.value.displayName)
+    settingsError.value = ''
+    closeEditProfile()
+  } catch (error) {
+    profileError.value = error.message || '프로필을 저장하지 못했습니다.'
   }
-  closeEditProfile()
 }
 </script>
 
@@ -272,6 +385,15 @@ function saveProfile() {
       <p class="settings-eyebrow">계정 관리</p>
       <h1 id="settings-title">설정</h1>
     </div>
+
+    <p v-if="isAuthLoading" class="login-required-message" role="status">로그인 상태를 확인하고 있습니다.</p>
+    <div v-else-if="!isLoggedIn" class="login-required-message" role="alert">
+      <p>설정을 보려면 로그인이 필요합니다.</p>
+      <a class="primary-button" href="/signin">로그인하기</a>
+    </div>
+
+    <template v-else>
+      <p v-if="settingsError" class="form-error" role="alert">{{ settingsError }}</p>
 
     <section class="settings-section" aria-labelledby="profile-title">
       <div class="section-heading">
@@ -283,9 +405,8 @@ function saveProfile() {
       </div>
 
       <div class="profile-summary">
-        <div class="profile-avatar" :class="{ 'has-image': profileImage }">
-          <img v-if="profileImage" :src="profileImage" alt="프로필 사진" />
-          <span v-else aria-hidden="true">{{ profile.displayName.charAt(0) }}</span>
+        <div class="profile-avatar">
+          <span aria-hidden="true">{{ profile.displayName.charAt(0) }}</span>
         </div>
         <dl class="profile-details">
           <div>
@@ -301,6 +422,48 @@ function saveProfile() {
             <dd>{{ profile.email }}</dd>
           </div>
         </dl>
+      </div>
+
+      <div class="email-change">
+        <label for="new-profile-email">변경할 이메일</label>
+        <div class="email-change-row">
+          <input
+            id="new-profile-email"
+            v-model.trim="newEmail"
+            type="email"
+            autocomplete="email"
+            placeholder="새 이메일 주소"
+          />
+          <button
+            class="secondary-button"
+            type="button"
+            :disabled="isSendingEmailCode || !newEmail.trim()"
+            @click="sendEmailChangeCode"
+          >
+            {{ isSendingEmailCode ? '발송 중...' : emailCodeSent ? '인증 코드 재발송' : '인증 코드 받기' }}
+          </button>
+        </div>
+
+        <div v-if="emailCodeSent" class="email-change-row email-code-row">
+          <input
+            v-model.trim="emailCode"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            placeholder="6자리 인증 코드"
+          />
+          <button
+            class="primary-button"
+            type="button"
+            :disabled="isChangingEmail || emailCode.length !== 6"
+            @click="verifyAndChangeEmail"
+          >
+            {{ isChangingEmail ? '인증 중...' : '인증하고 변경' }}
+          </button>
+        </div>
+        <p v-if="emailChangeError" class="form-error" role="alert">{{ emailChangeError }}</p>
+        <p v-if="emailChangeMessage" class="email-change-message" role="status">{{ emailChangeMessage }}</p>
       </div>
     </section>
 
@@ -412,14 +575,6 @@ function saveProfile() {
 
         <button class="account-row" type="button">
           <span>
-            <strong>이메일 변경</strong>
-            <small>현재 이메일 인증 상태와 변경 주소를 관리합니다.</small>
-          </span>
-          <span aria-hidden="true">›</span>
-        </button>
-
-        <button class="account-row" type="button">
-          <span>
             <strong>로그아웃</strong>
             <small>이 기기에서 로그인 상태를 종료합니다.</small>
           </span>
@@ -435,7 +590,6 @@ function saveProfile() {
         </button>
       </div>
     </section>
-  </section>
 
   <dialog ref="subjectDialog" class="profile-dialog">
     <form method="dialog" @submit.prevent="saveSubject">
@@ -485,21 +639,7 @@ function saveProfile() {
         <button class="icon-button" type="button" aria-label="닫기" @click="closeEditProfile">×</button>
       </div>
 
-      <div class="profile-image-editor">
-        <div class="profile-avatar dialog-avatar" :class="{ 'has-image': draftProfileImage }">
-          <img v-if="draftProfileImage" :src="draftProfileImage" alt="선택한 프로필 사진 미리보기" />
-          <span v-else aria-hidden="true">{{ profile.displayName.charAt(0) }}</span>
-        </div>
-        <div class="profile-image-actions">
-          <label class="secondary-button file-button">
-            사진 선택
-            <input type="file" accept="image/*" @change="handleProfileImage" />
-          </label>
-          <button v-if="draftProfileImage" class="text-button" type="button" @click="removeProfileImage">사진 제거</button>
-        </div>
-      </div>
-
-      <p v-if="profileImageError" class="form-error" role="alert">{{ profileImageError }}</p>
+      <p v-if="profileError" class="form-error" role="alert">{{ profileError }}</p>
 
       <label class="field">
         <span>이름</span>
@@ -517,6 +657,8 @@ function saveProfile() {
       </div>
     </form>
   </dialog>
+    </template>
+  </section>
 </template>
 
 <style scoped>
@@ -612,6 +754,39 @@ function saveProfile() {
   font-weight: 700;
 }
 
+.email-change {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.email-change > label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.email-change-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.email-change-row input {
+  min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--text-color) 24%, transparent);
+  border-radius: 6px;
+  padding: 10px 12px;
+  background: var(--bg-color);
+  color: var(--text-color);
+  font: inherit;
+}
+
+.email-change-message {
+  margin: 0;
+  color: var(--primary-color);
+  font-size: 13px;
+}
+
 .account-list {
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
@@ -674,59 +849,6 @@ function saveProfile() {
   padding: 9px 14px;
   background: var(--surface-color);
   color: var(--text-color);
-  font: inherit;
-  cursor: pointer;
-}
-
-.profile-avatar.has-image {
-  overflow: hidden;
-  background: var(--bg-color);
-}
-
-.profile-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.profile-image-editor {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-top: 16px;
-}
-
-.dialog-avatar {
-  width: 72px;
-  height: 72px;
-  flex: 0 0 72px;
-  font-size: 26px;
-}
-
-.profile-image-actions {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-}
-
-.file-button {
-  position: relative;
-  overflow: hidden;
-  cursor: pointer;
-}
-
-.file-button input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.text-button {
-  border: 0;
-  padding: 4px 0;
-  background: transparent;
-  color: var(--danger-color);
   font: inherit;
   cursor: pointer;
 }
@@ -989,6 +1111,10 @@ function saveProfile() {
   }
 
   .profile-details {
+    grid-template-columns: 1fr;
+  }
+
+  .email-change-row {
     grid-template-columns: 1fr;
   }
 

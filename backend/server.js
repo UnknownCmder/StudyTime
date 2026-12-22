@@ -20,7 +20,6 @@ app.use(cors({
 app.use(express.json())
 // API 라우트보다 먼저 세션을 복원해 각 라우트에서 req.session을 쓸 수 있게 합니다.
 app.use(sessionMiddleware)
-app.use('/', express.static(path.join(__dirname, 'public')))
 
 const index = require('./routes/index');
 const signin = require('./routes/signin');
@@ -29,6 +28,7 @@ const emailVerification = require('./routes/emailVerification');
 const studyRecord = require('./routes/studyRecord');
 const studyPlan = require('./routes/studyPlan');
 const studyStats = require('./routes/studyStats'); // 홈 순위 및 개인 공부 통계 API입니다.
+const settings = require('./routes/settings');
 
 app.use('/api/signin', signin); // 로그인, 로그아웃 및 로그인 상태 API
 app.use('/api/signup', signup);
@@ -36,6 +36,7 @@ app.use('/api/email-verification', emailVerification);
 app.use('/api/studyRecord', studyRecord);
 app.use('/api/studyPlan', studyPlan);
 app.use('/api/studyStats', studyStats);
+app.use('/api/settings', settings);
 app.use('/', index);
 
 // 서버를 열기 전에 미적용 마이그레이션과 DB 연결을 확인합니다.
