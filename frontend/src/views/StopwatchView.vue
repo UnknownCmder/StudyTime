@@ -21,7 +21,7 @@ const subjects = ref([])
 const selectedSubjectId = ref('')
 const isCreatingSubject = ref(false)
 const newSubjectName = ref('')
-const newSubjectColor = ref('#6366f1')
+const newSubjectColor = ref('#4365a9')
 // 종료 시 팝업에서 입력하는 기록 설명과 서버에 저장 중인 활성 기록 ID입니다.
 const recordDetail = ref('')
 const activeRecordId = ref(null)
@@ -38,6 +38,7 @@ let stopwatchStartedAt = 0
 
 // 경과시간이 바뀌면 사람이 읽기 쉬운 시:분:초 문자열도 자동으로 다시 계산됩니다.
 const stopwatchDisplay = computed(() => formatTime(stopwatchElapsed.value))
+const stopwatchParts = computed(() => stopwatchDisplay.value.split(':'))
 
 // 밀리초를 시:분:초 형식으로 바꿉니다. 유효하지 않은 값은 00:00:00으로 처리합니다.
 function formatTime(milliseconds) {
@@ -396,7 +397,11 @@ onBeforeUnmount(() => {
       <h1 id="stopwatch-title">스탑워치</h1>
 
       <div class="time" role="timer" aria-live="polite" aria-atomic="true">
-        {{ stopwatchDisplay }}
+        <span class="time-part">{{ stopwatchParts[0] }}</span>
+        <span class="time-separator">:</span>
+        <span class="time-part">{{ stopwatchParts[1] }}</span>
+        <span class="time-separator">:</span>
+        <span class="time-part">{{ stopwatchParts[2] }}</span>
       </div>
 
       <!-- 시작/중지, 랩, 일시정지/재개 버튼을 현재 상태에 따라 활성화합니다. -->
@@ -525,7 +530,7 @@ onBeforeUnmount(() => {
   padding: clamp(28px, 5vw, 64px);
   border: 1px solid var(--stopwatch-shell-border);
   border-radius: clamp(24px, 3vw, 40px);
-  background: var(--stopwatch-shell-background);
+  background: var(--stopwatch-panel-background);
   box-shadow: var(--stopwatch-shell-shadow);
 }
 
@@ -539,22 +544,37 @@ h1 {
 .time {
   width: min(100%, 920px);
   box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.04em;
   padding: clamp(32px, 8vh, 76px) clamp(18px, 5vw, 56px);
-  border: 2px solid #667085;
+  border: 2px solid var(--accent-border);
   border-radius: clamp(20px, 2.5vw, 32px);
-  background: #0c1119;
-  box-shadow:
-    inset 0 8px 24px rgba(0, 0, 0, 0.55),
-    0 10px 24px rgba(0, 0, 0, 0.2);
-  color: #d9ffe5;
-  font-family: 'Courier New', monospace;
-  font-size: clamp(52px, 10vw, 142px);
-  font-weight: 700;
+  background: var(--stopwatch-timer-surface);
+  box-shadow: none;
+  font-family: inherit;
+  font-size: clamp(52px, 8.125vw, 104px);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   text-align: center;
   letter-spacing: 0.04em;
-  text-shadow: 0 0 20px rgba(74, 222, 128, 0.28);
+  text-shadow: none;
+}
+
+.time-part {
+  background: var(--stopwatch-number-gradient);
+  background-clip: text;
+  color: transparent;
+  font-weight: 700;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.time-separator {
+  color: var(--accent-light);
+  font-size: 0.6923em;
+  font-weight: 700;
 }
 
 /* 주요 조작 버튼을 같은 너비의 세 열로 배치합니다. */
@@ -575,8 +595,30 @@ h1 {
   font-weight: 700;
 }
 
+.stopwatch-shell .actions .control-button:nth-child(1) {
+  border: 0;
+  border-radius: 12px;
+  background: var(--stopwatch-button-gradient);
+  color: var(--ppt-white);
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--primary-color) 18%, transparent);
+}
+
+.stopwatch-shell .actions .control-button:nth-child(2) {
+  border: 1px solid var(--accent-border);
+  border-radius: 12px;
+  background: var(--ppt-lap-surface);
+  color: var(--primary-color);
+}
+
+.stopwatch-shell .actions .control-button:nth-child(3) {
+  border: 1px solid var(--accent-border);
+  border-radius: 12px;
+  background: var(--ppt-pause-surface);
+  color: var(--muted-color);
+}
+
 .control-button:focus-visible {
-  outline: 3px solid #f8fafc;
+  outline: 3px solid #ffffff;
   outline-offset: 3px;
 }
 
@@ -586,7 +628,7 @@ h1 {
 
 /* 타이머 요청 실패 안내와 랩 기록 목록의 배치 및 가독성을 설정합니다. */
 .timer-error {
-  color: #c62828;
+  color: var(--danger-color);
   font-weight: 700;
   text-align: center;
 }
@@ -642,6 +684,7 @@ h1 {
     border-radius: 18px;
     font-size: clamp(40px, 14vw, 68px);
     letter-spacing: 0;
+    gap: 0.02em;
   }
 
   .actions {
@@ -668,15 +711,15 @@ h1 {
     margin: auto;
     padding: 40px 32px;
     overflow-y: auto;
-    border: 2px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+    border: 2px solid var(--popup-border);
     border-radius: 48px;
-    background: var(--surface-color);
-    color: var(--text-color);
-    box-shadow: 0 24px 64px color-mix(in srgb, var(--text-color) 22%, transparent);
+    background: var(--popup-surface);
+    color: var(--popup-text);
+    box-shadow: var(--glass-shadow);
 }
 
 .stop-dialog::backdrop {
-    background: rgb(0 0 0 / 55%);
+    background: var(--popup-backdrop);
 }
 
 .stop-dialog-content {
@@ -692,13 +735,15 @@ h1 {
     display: block;
     box-sizing: border-box;
     padding: 24px 8px;
-    border: 2px solid color-mix(in srgb, var(--text-color) 28%, transparent);
+    border: 2px solid var(--popup-border);
     border-radius: 24px;
     text-align: center;
     font-size: 32px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
+    background: var(--popup-field-surface);
+    color: var(--popup-text);
 }
 
 .subject-controls {
@@ -720,10 +765,10 @@ h1 {
     width: 100%;
     box-sizing: border-box;
     padding: 10px 12px;
-    border: 1px solid color-mix(in srgb, var(--text-color) 28%, transparent);
+    border: 1px solid var(--popup-border);
     border-radius: 8px;
-    background: var(--bg-color);
-    color: var(--text-color);
+    background: var(--popup-field-surface);
+    color: var(--popup-text);
     font: inherit;
     resize: vertical;
 }
@@ -732,10 +777,10 @@ h1 {
 .subject-select {
     height: 36px;
     box-sizing: border-box;
-    border: 1px solid color-mix(in srgb, var(--text-color) 28%, transparent);
+    border: 1px solid var(--popup-border);
     border-radius: 0;
-    background: var(--bg-color);
-    color: var(--text-color);
+    background: var(--popup-field-surface);
+    color: var(--popup-text);
     font: inherit;
     opacity: 1;
     cursor: pointer;
@@ -746,6 +791,12 @@ h1 {
     padding: 0;
     font-size: 24px;
     line-height: 1;
+}
+
+.stop-dialog .subject-add {
+    border-color: var(--stopwatch-popup-button-border);
+    background: var(--stopwatch-popup-button-background);
+    color: var(--stopwatch-popup-button-text);
 }
 
 .subject-select {
@@ -775,10 +826,10 @@ h1 {
     height: 36px;
     box-sizing: border-box;
     padding: 0 10px;
-    border: 1px solid color-mix(in srgb, var(--text-color) 28%, transparent);
+    border: 1px solid var(--popup-border);
     border-radius: 6px;
-    background: var(--bg-color);
-    color: var(--text-color);
+    background: var(--popup-field-surface);
+    color: var(--popup-text);
     font: inherit;
 }
 
@@ -786,9 +837,9 @@ h1 {
     width: 44px;
     height: 36px;
     padding: 2px;
-    border: 1px solid color-mix(in srgb, var(--text-color) 28%, transparent);
+    border: 1px solid var(--popup-border);
     border-radius: 6px;
-    background: var(--bg-color);
+    background: var(--popup-field-surface);
     cursor: pointer;
 }
 
@@ -801,7 +852,7 @@ h1 {
 
 .dialog-error {
     margin: 0;
-    color: #c62828;
+    color: var(--danger-color);
     font-weight: 700;
 }
 
@@ -818,6 +869,13 @@ h1 {
     color: var(--text-color);
     font: inherit;
     cursor: pointer;
+}
+
+.stop-dialog button.rainbow-btn {
+    border: 1px solid var(--stopwatch-popup-button-border);
+    border-radius: 12px;
+    background: var(--stopwatch-popup-button-background);
+    color: var(--stopwatch-popup-button-text);
 }
 
 .stop-dialog-actions button:focus-visible {

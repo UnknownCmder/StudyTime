@@ -11,22 +11,32 @@ const draftProfileName = ref(profile.value.displayName)
 const profileImage = ref(localStorage.getItem('studytime_profile_image') || '')
 const draftProfileImage = ref(profileImage.value)
 const profileImageError = ref('')
-const themeMode = ref(localStorage.getItem('studytime_theme') === 'light' ? 'light' : 'dark')
+const themeMode = ref(localStorage.getItem('studytime_theme') === 'dark' ? 'dark' : 'light')
+const accentThemes = [
+  { id: 'blue', label: '파랑' },
+  { id: 'green', label: '초록' },
+  { id: 'purple', label: '보라' },
+  { id: 'orange', label: '주황' },
+  { id: 'red', label: '빨강' },
+]
+const accentTheme = ref(accentThemes.some(theme => theme.id === localStorage.getItem('studytime_accent'))
+  ? localStorage.getItem('studytime_accent')
+  : 'blue')
 
 const editProfileDialog = ref(null)
 const subjectDialog = ref(null)
 const deleteSubjectDialog = ref(null)
 
 const subjects = ref([
-  { id: 1, subject_name: '수학', subject_color: '#6366f1' },
-  { id: 2, subject_name: '영어', subject_color: '#14b8a6' },
-  { id: 3, subject_name: '코딩', subject_color: '#f59e0b' },
+  { id: 1, subject_name: '수학', subject_color: '#4365a9' },
+  { id: 2, subject_name: '영어', subject_color: '#94b5f5' },
+  { id: 3, subject_name: '코딩', subject_color: '#afc6f6' },
 ])
 
 const subjectForm = ref({
   id: null,
   subject_name: '',
-  subject_color: '#6366f1',
+  subject_color: '#4365a9',
 })
 const subjectError = ref('')
 const defaultSubjectId = ref(Number(localStorage.getItem('studytime_default_subject') || 1))
@@ -44,7 +54,7 @@ async function loadSubjects() {
 
 function openAddSubject() {
   subjectError.value = ''
-  subjectForm.value = { id: null, subject_name: '', subject_color: '#6366f1' }
+  subjectForm.value = { id: null, subject_name: '', subject_color: '#4365a9' }
   subjectDialog.value?.showModal()
 }
 
@@ -227,8 +237,14 @@ function removeProfileImage() {
 
 function setTheme(mode) {
   themeMode.value = mode
-  document.documentElement.classList.toggle('light-mode', mode === 'light')
+  document.documentElement.dataset.mode = mode
   localStorage.setItem('studytime_theme', mode)
+}
+
+function setAccentTheme(theme) {
+  accentTheme.value = theme
+  document.documentElement.dataset.accent = theme
+  localStorage.setItem('studytime_accent', theme)
 }
 
 function saveProfile() {
@@ -324,6 +340,24 @@ function saveProfile() {
           </span>
           <strong>라이트 모드</strong>
         </button>
+      </div>
+      <div class="accent-picker-wrap">
+        <h3>강조 색상</h3>
+        <div class="accent-picker" role="radiogroup" aria-label="강조 색상">
+          <button
+            v-for="theme in accentThemes"
+            :key="theme.id"
+            type="button"
+            role="radio"
+            :aria-label="`${theme.label} 테마`"
+            :aria-checked="accentTheme === theme.id"
+            :class="['accent-swatch', `accent-${theme.id}`, { active: accentTheme === theme.id }]"
+            @click="setAccentTheme(theme.id)"
+          >
+            <span aria-hidden="true"></span>
+            <small>{{ theme.label }}</small>
+          </button>
+        </div>
       </div>
     </section>
 
@@ -497,13 +531,13 @@ function saveProfile() {
 
 .settings-header h1 {
   margin: 2px 0 0;
-  font-size: 30px;
+  font-size: 24px;
 }
 
 .settings-eyebrow,
 .section-label {
   margin: 0;
-  color: color-mix(in srgb, var(--text-color) 58%, transparent);
+  color: var(--muted-color);
   font-size: 12px;
   font-weight: 700;
 }
@@ -511,8 +545,8 @@ function saveProfile() {
 .settings-section {
   margin-top: 12px;
   padding: 20px;
-  border: 1px solid color-mix(in srgb, var(--text-color) 16%, transparent);
-  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
   background: var(--surface-color);
 }
 
@@ -561,12 +595,12 @@ function saveProfile() {
   min-width: 0;
   padding: 12px;
   border-radius: 6px;
-  background: var(--bg-color);
+  background: var(--surface-soft);
 }
 
 .profile-details dt {
   margin-bottom: 5px;
-  color: color-mix(in srgb, var(--text-color) 58%, transparent);
+  color: var(--muted-color);
   font-size: 12px;
 }
 
@@ -618,7 +652,7 @@ function saveProfile() {
 }
 
 .account-row small {
-  color: color-mix(in srgb, var(--text-color) 58%, transparent);
+  color: var(--muted-color);
   font-size: 12px;
 }
 
@@ -628,7 +662,7 @@ function saveProfile() {
 
 .danger-row strong,
 .danger-row > span:last-child {
-  color: #ef4444;
+  color: var(--danger-color);
 }
 
 .secondary-button,
@@ -691,7 +725,7 @@ function saveProfile() {
   border: 0;
   padding: 4px 0;
   background: transparent;
-  color: #ef4444;
+  color: var(--danger-color);
   font: inherit;
   cursor: pointer;
 }
@@ -704,15 +738,20 @@ function saveProfile() {
 
 .profile-dialog {
   width: min(480px, calc(100vw - 32px));
-  border: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+  border: 1px solid var(--popup-border);
   border-radius: 8px;
   padding: 20px;
-  background: var(--surface-color);
-  color: var(--text-color);
+  background: var(--popup-surface);
+  color: var(--popup-text);
+}
+
+.profile-dialog .profile-avatar {
+  border-color: var(--popup-border);
+  background: var(--surface-soft);
 }
 
 .profile-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--popup-backdrop);
 }
 
 .dialog-heading,
@@ -741,11 +780,11 @@ function saveProfile() {
 .field input {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+  border: 1px solid var(--popup-border);
   border-radius: 6px;
   padding: 10px 12px;
-  background: var(--bg-color);
-  color: var(--text-color);
+  background: var(--popup-field-surface);
+  color: var(--popup-text);
   font: inherit;
 }
 
@@ -760,7 +799,7 @@ function saveProfile() {
 
 .subject-list {
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--text-color) 14%, transparent);
+  border: 1px solid var(--popup-border);
   border-radius: 8px;
 }
 
@@ -771,7 +810,7 @@ function saveProfile() {
   gap: 12px;
   min-height: 64px;
   padding: 10px 12px;
-  border-bottom: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent);
+  border-bottom: 1px solid var(--popup-border);
 }
 
 .subject-row:last-child {
@@ -801,6 +840,11 @@ function saveProfile() {
   font-weight: 700;
 }
 
+.profile-dialog .subject-name small {
+  color: var(--popup-muted);
+}
+
+
 .subject-default,
 .icon-action {
   min-height: 36px;
@@ -825,23 +869,23 @@ function saveProfile() {
 }
 
 .danger-action {
-  color: #ef4444;
+  color: var(--danger-color);
 }
 
 .danger-button {
-  border-color: #dc2626;
-  background: #dc2626;
+  border-color: var(--danger-color);
+  background: var(--danger-color);
 }
 
 .form-error {
   margin: 12px 0 0;
-  color: #ef4444;
+  color: var(--danger-color);
   font-size: 13px;
 }
 
 .empty-state {
   margin: 0;
-  color: color-mix(in srgb, var(--text-color) 58%, transparent);
+  color: var(--muted-color);
 }
 
 .field input[type='color'] {
@@ -911,15 +955,15 @@ function saveProfile() {
 }
 
 .dark-preview {
-  background: #121212;
+  background: #171c26;
 }
 
 .dark-preview span {
-  background: #1e1e1e;
+  background: rgba(245, 248, 255, .12);
 }
 
 .dark-preview span:last-child {
-  background: #292929;
+  background: rgba(225, 234, 252, .2);
 }
 
 .light-preview {
@@ -927,11 +971,11 @@ function saveProfile() {
 }
 
 .light-preview span {
-  background: #e2e8f0;
+  background: #e1eafc;
 }
 
 .light-preview span:last-child {
-  background: #f1f5f9;
+  background: #f5f8ff;
 }
 
 @media (max-width: 640px) {

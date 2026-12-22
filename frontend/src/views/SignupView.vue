@@ -8,6 +8,8 @@ const { signup, requestEmailVerification, verifyEmail } = useAuth()
 const id = ref('')
 const password = ref('')
 const passwordConfirm = ref('')
+const showPassword = ref(false)
+const showPasswordConfirm = ref(false)
 const email = ref('')
 const code = ref('')
 const codeSent = ref(false)
@@ -80,7 +82,7 @@ async function handleSignup() {
 
             <label class="input-group">
                 <span>아이디</span>
-                <input v-model.trim="id" type="text" autocomplete="username" required />
+                <input v-model="id" type="text" autocomplete="username" required />
             </label>
 
             <label class="input-group">
@@ -102,12 +104,30 @@ async function handleSignup() {
 
             <label class="input-group">
                 <span>비밀번호</span>
-                <input v-model="password" type="password" autocomplete="new-password" required />
+                <div class="password-input-wrap">
+                    <input v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" required />
+                    <button
+                        type="button"
+                        class="password-toggle"
+                        :aria-pressed="showPassword"
+                        :aria-label="showPassword ? '비밀번호 숨기기' : '비밀번호 보기'"
+                        @click="showPassword = !showPassword"
+                    >{{ showPassword ? '숨기기' : '보기' }}</button>
+                </div>
             </label>
 
             <label class="input-group">
                 <span>비밀번호 확인</span>
-                <input v-model="passwordConfirm" type="password" autocomplete="new-password" required />
+                <div class="password-input-wrap">
+                    <input v-model="passwordConfirm" :type="showPasswordConfirm ? 'text' : 'password'" autocomplete="new-password" required />
+                    <button
+                        type="button"
+                        class="password-toggle"
+                        :aria-pressed="showPasswordConfirm"
+                        :aria-label="showPasswordConfirm ? '비밀번호 숨기기' : '비밀번호 보기'"
+                        @click="showPasswordConfirm = !showPasswordConfirm"
+                    >{{ showPasswordConfirm ? '숨기기' : '보기' }}</button>
+                </div>
             </label>
 
             <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
@@ -162,7 +182,7 @@ async function handleSignup() {
 
 .email-notice {
     margin: 8px 0 0;
-    color: color-mix(in srgb, var(--text-color) 75%, transparent);
+    color: var(--muted-color);
     font-size: 0.9rem;
     line-height: 1.5;
 }
@@ -180,6 +200,28 @@ async function handleSignup() {
     background: var(--bg-color);
     color: var(--text-color);
     font: inherit;
+}
+
+.password-input-wrap {
+    position: relative;
+}
+
+.password-input-wrap input {
+    padding-right: 72px;
+}
+
+.password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    transform: translateY(-50%);
+    padding: 5px 7px;
+    border: 0;
+    background: transparent;
+    color: var(--primary-color);
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
 }
 
 .input-group input:focus {
@@ -222,7 +264,7 @@ async function handleSignup() {
 
 .error-message {
     margin-bottom: 12px;
-    color: #c62828;
+    color: var(--danger-color);
     font-weight: 700;
 }
 

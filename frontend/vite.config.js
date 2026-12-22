@@ -2,25 +2,23 @@ import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import vueDevTools from 'vite-plugin-vue-devtools'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [
-    vue(),
-    vueDevTools(),
-  ],
+  plugins: [vue()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))
     },
   },
   build: {
-    outDir: '../backend/public'
+    outDir: 'dist',
   },
   server: {
+    host: '0.0.0.0',
+    allowedHosts: ['studytime.coder.re.kr', 'studytimemanager.kro.kr'],
     proxy: {
-      '/api': 'http://localhost:8080',
+      '/api': process.env.API_PROXY_TARGET || 'http://localhost:8080',
     },
   },
 })

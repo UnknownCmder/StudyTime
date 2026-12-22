@@ -9,7 +9,7 @@ const props = defineProps({ // 기간별 과목 목록과 접근성 설명용 �
 const totalSeconds = computed(() => props.subjects.reduce((total, subject) => total + subject.seconds, 0)) // 원 전체에 해당하는 순공부 시간입니다.
 const slices = computed(() => props.subjects.map(subject => ({ // 범례와 그래프에서 같은 색상/비율을 사용합니다.
   ...subject,
-  color: /^#[0-9a-f]{6}$/i.test(subject.subject_color) ? subject.subject_color : '#6366f1',
+  color: /^#[0-9a-f]{6}$/i.test(subject.subject_color) ? subject.subject_color : '#4365a9',
   percent: totalSeconds.value > 0 ? subject.seconds / totalSeconds.value * 100 : 0,
 })))
 

@@ -106,13 +106,13 @@ onUnmounted(() => controller?.abort())
 .ranking-pages button[aria-current="page"] { background: var(--primary-color); color: white; font-weight: 700; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-th, td { padding: 16px 8px; text-align: left; border-bottom: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent); }
-thead th { font-size: 12px; color: color-mix(in srgb, var(--text-color) 65%, transparent); }
+th, td { padding: 16px 8px; text-align: left; border-bottom: 1px solid var(--border-color); }
+thead th { font-size: 12px; color: var(--muted-color); }
 th:last-child, td:last-child { text-align: right; }
 .username { overflow-wrap: anywhere; }
 .ranking-time { font-variant-numeric: tabular-nums; min-width: 115px; }
 .rank-number { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; }
-.top-rank { background: var(--primary-color); color: white; font-weight: 700; }
-.my-ranking { background: color-mix(in srgb, var(--primary-color) 14%, transparent); }
-.me-badge { display: inline-block; padding: 2px 6px; border-radius: 4px; background: var(--primary-color); color: white; font-size: 11px; }
+.top-rank { background: var(--accent-soft); color: var(--primary-color); font-weight: 700; }
+.my-ranking { background: var(--accent-soft); }
+.me-badge { display: inline-block; padding: 2px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--primary-color); font-size: 11px; }
 </style>

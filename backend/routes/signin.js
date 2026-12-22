@@ -29,7 +29,7 @@ router.post('/', async (req, res, next) => {
         return;
     }
 
-    if (typeof id !== 'string' || id.length < 1 || id.length > 20) {
+    if (typeof id !== 'string' || Array.from(id).length < 1 || Array.from(id).length > 20) {
         res.status(400).send({ message: '아이디는 1자 이상 20자 이하로 입력해주세요.' });
         return;
     }
@@ -39,8 +39,8 @@ router.post('/', async (req, res, next) => {
         return;
     }
 
-    if (!/^[A-Za-z0-9_*!@#$%^&*()]+$/.test(password) || !/^[A-Za-z0-9_*!@#$%^&*()]+$/.test(id)) {
-        res.status(400).send({ message: '아이디와 비밀번호는 영어, 숫자, 밑줄(_)과 숫자 위 특수문자만 사용할 수 있습니다.' });
+    if (!/^[A-Za-z0-9_*!@#$%^&*()]+$/.test(password)) {
+        res.status(400).send({ message: '비밀번호에는 영문자, 숫자, 밑줄(_)과 ! @ # $ % ^ & * ( )만 사용할 수 있습니다. 공백은 포함할 수 없습니다.' });
         return;
     }
 
