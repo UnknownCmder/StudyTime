@@ -1,6 +1,6 @@
 const express = require('express')
 const router = express.Router()
-const { query, execute } = require('../database/connectDB')
+const { getUserSettings, updateUserSettings, changeUserEmail } = require('../database/db')
 const { getSession } = require('./signin')
 
 function requireSession(req, res) {
@@ -17,10 +17,7 @@ router.get('/', async (req, res, next) => {
     if (!session) return
 
     try {
-        const [user] = await query(
-            'SELECT user_text_id, email, nickname, dark_mode, theme_color, default_subject_id FROM users WHERE id = ?',
-            [session.userId],
-        )
+        const [user] = await getUserSettings(session.userId)
         if (!user) {
             res.status(401).send({ message: '로그인 사용자를 확인할 수 없습니다.' })
             return
@@ -35,9 +32,17 @@ router.patch('/', async (req, res, next) => {
     const session = requireSession(req, res)
     if (!session) return
 
-    const updates = []
-    const values = []
+    const updates = {}
     const body = req.body || {}
+
+    if (Object.hasOwn(body, 'user_text_id')) {
+        const userTextId = typeof body.user_text_id === 'string' ? body.user_text_id.trim() : ''
+        if (!/^[A-Za-z0-9_]{1,20}$/.test(userTextId)) {
+            res.status(400).send({ message: '아이디는 1자 이상 20자 이하이며, 영문자·숫자·밑줄(_)만 사용할 수 있습니다.' })
+            return
+        }
+        updates.user_text_id = userTextId
+    }
 
     if (Object.hasOwn(body, 'nickname')) {
         const nickname = typeof body.nickname === 'string' ? body.nickname.trim() : ''
@@ -45,8 +50,7 @@ router.patch('/', async (req, res, next) => {
             res.status(400).send({ message: '닉네임은 1자 이상 20자 이하로 입력해주세요.' })
             return
         }
-        updates.push('nickname = ?')
-        values.push(nickname)
+        updates.nickname = nickname
     }
 
     if (Object.hasOwn(body, 'dark_mode')) {
@@ -54,8 +58,7 @@ router.patch('/', async (req, res, next) => {
             res.status(400).send({ message: '화면 모드 값이 올바르지 않습니다.' })
             return
         }
-        updates.push('dark_mode = ?')
-        values.push(body.dark_mode)
+        updates.dark_mode = body.dark_mode
     }
 
     if (Object.hasOwn(body, 'theme_color')) {
@@ -63,48 +66,31 @@ router.patch('/', async (req, res, next) => {
             res.status(400).send({ message: '강조 색상 값이 올바르지 않습니다.' })
             return
         }
-        updates.push('theme_color = ?')
-        values.push(body.theme_color)
+        updates.theme_color = body.theme_color
     }
 
-    if (Object.hasOwn(body, 'default_subject_id')) {
-        if (body.default_subject_id !== null
-            && (!Number.isInteger(body.default_subject_id) || body.default_subject_id < 1)) {
-            res.status(400).send({ message: '기본 과목을 확인해주세요.' })
-            return
-        }
-        if (body.default_subject_id !== null) {
-            const [subjects] = await query(
-                'SELECT id FROM user_subjects WHERE id = ? AND user_num_id = ?',
-                [body.default_subject_id, session.userId],
-            )
-            if (!subjects.length) {
-                res.status(400).send({ message: '선택한 과목을 찾을 수 없습니다.' })
-                return
-            }
-        }
-        updates.push('default_subject_id = ?')
-        values.push(body.default_subject_id)
-    }
-
-    if (!updates.length) {
+    if (!Object.keys(updates).length) {
         res.status(400).send({ message: '변경할 설정을 입력해주세요.' })
         return
     }
 
     try {
-        values.push(session.userId)
-        await execute(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`, values)
-        const [user] = await query(
-            'SELECT user_text_id, email, nickname, dark_mode, theme_color, default_subject_id FROM users WHERE id = ?',
-            [session.userId],
-        )
+        const result = await updateUserSettings(session.userId, updates)
+        if (result.conflict === 'user_text_id') {
+            res.status(409).send({ message: '이미 사용 중인 아이디입니다.' })
+            return
+        }
+        const user = result.user
         if (!user) {
             res.status(401).send({ message: '로그인 사용자를 확인할 수 없습니다.' })
             return
         }
         res.send(user)
     } catch (error) {
+        if (error.code === 'ER_DUP_ENTRY') {
+            res.status(409).send({ message: '이미 사용 중인 아이디입니다.' })
+            return
+        }
         next(error)
     }
 })
@@ -124,17 +110,12 @@ router.patch('/email', async (req, res, next) => {
     }
 
     try {
-        const existingUsers = await query(
-            'SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1',
-            [email, session.userId],
-        )
-        if (existingUsers.length) {
+        const changed = await changeUserEmail(session.userId, email)
+        if (!changed) {
             delete session.verifiedEmail
             res.status(409).send({ message: '이미 사용 중인 이메일입니다.' })
             return
         }
-
-        await execute('UPDATE users SET email = ? WHERE id = ?', [email, session.userId])
         delete session.verifiedEmail
         await new Promise((resolve, reject) => {
             session.save((error) => error ? reject(error) : resolve())

@@ -12,9 +12,9 @@ The backend uses MySQL. Existing SQLite data is not imported; the old SQLite fil
 
 2. Copy `.env.example` to `.env`, then set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and a long random `SESSION_SECRET` for your machine.
    Defaults connect to `localhost:3306`, user `root`, and database `studytime`.
-3. Install dependencies and start the app from the repository root as usual. At startup, the backend checks the MySQL connection with `SELECT 1`; it does not create or alter databases, tables, columns, or indexes.
+3. Install dependencies and start the app from the repository root as usual. At startup, `database/db.js` applies pending SQL files from `database/migrations`, then checks the MySQL connection before the API starts.
 
-The MySQL account needs permission to run the application's SELECT, INSERT, UPDATE, and DELETE queries against the prepared tables. Do not use a production password in `.env.example`.
+The MySQL account needs permission to create the migration tracking table, apply pending migrations, and run the application's queries against its tables. Database queries are defined in `database/db.js`; route files call its functions. Do not use a production password in `.env.example`.
 
 ## Stopwatch timestamps
 

@@ -14,6 +14,7 @@ const {
     shortenStudyRecordEndTime,
     deleteActiveStudyRecord,
 } = require('../database/db');
+const { deleteUserSubject } = require('../database/db');
 const { getSession } = require('./signin');
 
 function requireSession(req, res) {
@@ -60,6 +61,28 @@ router.post('/subjects', async (req, res, next) => {
             res.status(409).send({ message: '이미 등록된 과목 이름입니다.' });
             return;
         }
+        next(error);
+    }
+});
+
+router.delete('/subjects/:subjectId', async (req, res, next) => {
+    const session = requireSession(req, res);
+    if (!session) return;
+
+    const subjectId = Number(req.params.subjectId);
+    if (!Number.isSafeInteger(subjectId) || subjectId < 1) {
+        res.status(400).send({ message: '올바른 과목을 선택해주세요.' });
+        return;
+    }
+
+    try {
+        const result = await deleteUserSubject(session.userId, subjectId);
+        if (!result.affectedRows) {
+            res.status(404).send({ message: '삭제할 과목을 찾을 수 없습니다.' });
+            return;
+        }
+        res.send({ deleted: true, id: subjectId });
+    } catch (error) {
         next(error);
     }
 });

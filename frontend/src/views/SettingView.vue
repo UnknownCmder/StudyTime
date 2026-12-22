@@ -12,6 +12,7 @@ const profile = ref({
 })
 
 const draftProfileName = ref(profile.value.displayName)
+const draftUserId = ref(profile.value.userId)
 const profileError = ref('')
 const newEmail = ref('')
 const emailCode = ref('')
@@ -35,6 +36,7 @@ const accentTheme = ref(accentThemes.some(theme => theme.id === localStorage.get
 const editProfileDialog = ref(null)
 const subjectDialog = ref(null)
 const deleteSubjectDialog = ref(null)
+const isDeletingSubject = ref(false)
 
 const subjects = ref([])
 
@@ -44,7 +46,6 @@ const subjectForm = ref({
   subject_color: '#4365a9',
 })
 const subjectError = ref('')
-const defaultSubjectId = ref(null)
 
 async function loadSubjects() {
   const response = await fetch('/api/studyRecord/subjects', { credentials: 'include' })
@@ -72,6 +73,7 @@ async function loadSettings() {
       email: data.email,
     }
     draftProfileName.value = profile.value.displayName
+    draftUserId.value = profile.value.userId
     themeMode.value = data.dark_mode ? 'dark' : 'light'
     const colorIndex = Number(data.theme_color)
     accentTheme.value = accentThemes[colorIndex]?.id || 'blue'
@@ -80,9 +82,6 @@ async function loadSettings() {
     localStorage.setItem('studytime_theme', themeMode.value)
     localStorage.setItem('studytime_accent', accentTheme.value)
     await loadSubjects()
-    defaultSubjectId.value = subjects.value.some(subject => subject.id === data.default_subject_id)
-      ? data.default_subject_id
-      : subjects.value[0]?.id || null
   } catch (error) {
     settingsError.value = error.message || '설정을 불러오지 못했습니다.'
   } finally {
@@ -245,12 +244,14 @@ function openDeleteSubject(subject) {
 function closeDeleteSubject() {
   deleteSubjectDialog.value?.close()
   selectedSubjectForDelete.value = null
+  subjectError.value = ''
 }
 
 async function deleteSubject() {
   const subject = selectedSubjectForDelete.value
-  if (!subject) return
+  if (!subject || isDeletingSubject.value) return
 
+  isDeletingSubject.value = true
   try {
     const response = await fetch(`/api/studyRecord/subjects/${subject.id}`, {
       method: 'DELETE',
@@ -262,36 +263,11 @@ async function deleteSubject() {
     }
 
     subjects.value = subjects.value.filter(item => item.id !== subject.id)
-    if (defaultSubjectId.value === subject.id) {
-      defaultSubjectId.value = subjects.value[0]?.id || null
-      await saveDefaultSubject(defaultSubjectId.value)
-    }
     closeDeleteSubject()
   } catch (error) {
     subjectError.value = error.message
-  }
-}
-
-async function saveDefaultSubject(subjectId) {
-  const response = await fetch('/api/settings', {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify({ default_subject_id: subjectId }),
-  })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(data.message || '기본 과목을 저장하지 못했습니다.')
-}
-
-async function setDefaultSubject(subjectId) {
-  const previousSubjectId = defaultSubjectId.value
-  defaultSubjectId.value = subjectId
-  try {
-    await saveDefaultSubject(subjectId)
-    settingsError.value = ''
-  } catch (error) {
-    defaultSubjectId.value = previousSubjectId
-    settingsError.value = error.message
+  } finally {
+    isDeletingSubject.value = false
   }
 }
 
@@ -299,12 +275,24 @@ onMounted(loadSettings)
 
 function openEditProfile() {
   draftProfileName.value = profile.value.displayName
+  draftUserId.value = profile.value.userId
+  newEmail.value = ''
+  emailCode.value = ''
+  emailCodeSent.value = false
+  emailChangeError.value = ''
+  emailChangeMessage.value = ''
   editProfileDialog.value?.showModal()
 }
 
 function closeEditProfile() {
   draftProfileName.value = profile.value.displayName
+  draftUserId.value = profile.value.userId
   profileError.value = ''
+  newEmail.value = ''
+  emailCode.value = ''
+  emailCodeSent.value = false
+  emailChangeError.value = ''
+  emailChangeMessage.value = ''
   editProfileDialog.value?.close()
 }
 
@@ -354,8 +342,13 @@ async function setAccentTheme(theme) {
 
 async function saveProfile() {
   const displayName = draftProfileName.value.trim()
+  const userId = draftUserId.value.trim()
   if (!displayName) {
-    profileError.value = '이름을 입력해주세요.'
+    profileError.value = '닉네임을 입력해주세요.'
+    return
+  }
+  if (!/^[A-Za-z0-9_]{1,20}$/.test(userId)) {
+    profileError.value = '아이디는 1자 이상 20자 이하이며, 영문자·숫자·밑줄(_)만 사용할 수 있습니다.'
     return
   }
 
@@ -364,12 +357,14 @@ async function saveProfile() {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ nickname: displayName }),
+      body: JSON.stringify({ nickname: displayName, user_text_id: userId }),
     })
     const data = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error(data.message || '프로필을 저장하지 못했습니다.')
 
     profile.value.displayName = data.nickname || data.user_text_id
+    profile.value.userId = data.user_text_id
+    draftUserId.value = data.user_text_id
     localStorage.setItem('studytime_profile_name', profile.value.displayName)
     settingsError.value = ''
     closeEditProfile()
@@ -410,7 +405,7 @@ async function saveProfile() {
         </div>
         <dl class="profile-details">
           <div>
-            <dt>이름</dt>
+            <dt>닉네임</dt>
             <dd>{{ profile.displayName }}</dd>
           </div>
           <div>
@@ -424,47 +419,6 @@ async function saveProfile() {
         </dl>
       </div>
 
-      <div class="email-change">
-        <label for="new-profile-email">변경할 이메일</label>
-        <div class="email-change-row">
-          <input
-            id="new-profile-email"
-            v-model.trim="newEmail"
-            type="email"
-            autocomplete="email"
-            placeholder="새 이메일 주소"
-          />
-          <button
-            class="secondary-button"
-            type="button"
-            :disabled="isSendingEmailCode || !newEmail.trim()"
-            @click="sendEmailChangeCode"
-          >
-            {{ isSendingEmailCode ? '발송 중...' : emailCodeSent ? '인증 코드 재발송' : '인증 코드 받기' }}
-          </button>
-        </div>
-
-        <div v-if="emailCodeSent" class="email-change-row email-code-row">
-          <input
-            v-model.trim="emailCode"
-            type="text"
-            inputmode="numeric"
-            autocomplete="one-time-code"
-            maxlength="6"
-            placeholder="6자리 인증 코드"
-          />
-          <button
-            class="primary-button"
-            type="button"
-            :disabled="isChangingEmail || emailCode.length !== 6"
-            @click="verifyAndChangeEmail"
-          >
-            {{ isChangingEmail ? '인증 중...' : '인증하고 변경' }}
-          </button>
-        </div>
-        <p v-if="emailChangeError" class="form-error" role="alert">{{ emailChangeError }}</p>
-        <p v-if="emailChangeMessage" class="email-change-message" role="status">{{ emailChangeMessage }}</p>
-      </div>
     </section>
 
     <section class="settings-section" aria-labelledby="theme-title">
@@ -539,16 +493,7 @@ async function saveProfile() {
           <span class="subject-color" :style="{ backgroundColor: subject.subject_color }" aria-hidden="true"></span>
           <div class="subject-name">
             <strong>{{ subject.subject_name }}</strong>
-            <small v-if="defaultSubjectId === subject.id">기본 과목</small>
           </div>
-          <button
-            class="subject-default"
-            type="button"
-            :disabled="defaultSubjectId === subject.id"
-            @click="setDefaultSubject(subject.id)"
-          >
-            {{ defaultSubjectId === subject.id ? '사용 중' : '기본 설정' }}
-          </button>
           <button class="icon-action" type="button" aria-label="과목 수정" @click="openEditSubject(subject)">편집</button>
           <button class="icon-action danger-action" type="button" aria-label="과목 삭제" @click="openDeleteSubject(subject)">삭제</button>
         </div>
@@ -624,10 +569,13 @@ async function saveProfile() {
         <button class="icon-button" type="button" aria-label="닫기" @click="closeDeleteSubject">×</button>
       </div>
       <p>“{{ selectedSubjectForDelete?.subject_name }}” 과목을 삭제할까요?</p>
+      <p class="delete-warning">이 과목을 사용한 공부 기록과 계획도 함께 삭제됩니다.</p>
       <p v-if="subjectError" class="form-error" role="alert">{{ subjectError }}</p>
       <div class="dialog-actions">
         <button class="secondary-button" type="button" @click="closeDeleteSubject">취소</button>
-        <button class="primary-button danger-button" type="submit">삭제</button>
+        <button class="primary-button danger-button" type="submit" :disabled="isDeletingSubject">
+          {{ isDeletingSubject ? '삭제 중...' : '삭제' }}
+        </button>
       </div>
     </form>
   </dialog>
@@ -641,14 +589,65 @@ async function saveProfile() {
 
       <p v-if="profileError" class="form-error" role="alert">{{ profileError }}</p>
 
+      <div class="email-change">
+        <label for="new-profile-email">이메일 주소</label>
+        <div class="email-change-row">
+          <input
+            id="new-profile-email"
+            v-model.trim="newEmail"
+            type="email"
+            autocomplete="email"
+            :placeholder="profile.email"
+          />
+          <button
+            class="secondary-button"
+            type="button"
+            :disabled="isSendingEmailCode || !newEmail.trim()"
+            @click="sendEmailChangeCode"
+          >
+            {{ isSendingEmailCode ? '발송 중...' : emailCodeSent ? '인증 코드 재발송' : '인증 코드 받기' }}
+          </button>
+        </div>
+
+        <div v-if="emailCodeSent" class="email-change-row email-code-row">
+          <input
+            v-model.trim="emailCode"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            placeholder="6자리 인증 코드"
+          />
+          <button
+            class="primary-button"
+            type="button"
+            :disabled="isChangingEmail || emailCode.length !== 6"
+            @click="verifyAndChangeEmail"
+          >
+            {{ isChangingEmail ? '인증 중...' : '인증하고 변경' }}
+          </button>
+        </div>
+        <p v-if="emailChangeError" class="form-error" role="alert">{{ emailChangeError }}</p>
+        <p v-if="emailChangeMessage" class="email-change-message" role="status">{{ emailChangeMessage }}</p>
+      </div>
+
       <label class="field">
-        <span>이름</span>
-        <input v-model="draftProfileName" type="text" maxlength="20" />
+        <span>닉네임</span>
+        <input v-model="draftProfileName" type="text" maxlength="20" required />
       </label>
 
       <label class="field">
         <span>아이디</span>
-        <input :value="profile.userId" type="text" disabled />
+        <input
+          v-model.trim="draftUserId"
+          type="text"
+          autocomplete="username"
+          maxlength="20"
+          pattern="[A-Za-z0-9_]{1,20}"
+          title="영문자, 숫자, 밑줄(_)만 사용할 수 있습니다."
+          required
+        />
+        <small class="field-hint">영문자, 숫자, 밑줄(_)만 사용할 수 있습니다.</small>
       </label>
 
       <div class="dialog-actions">
@@ -781,6 +780,11 @@ async function saveProfile() {
   font: inherit;
 }
 
+.email-change-row input::placeholder {
+  color: var(--muted-color);
+  opacity: 1;
+}
+
 .email-change-message {
   margin: 0;
   color: var(--primary-color);
@@ -877,6 +881,11 @@ async function saveProfile() {
   background: var(--popup-backdrop);
 }
 
+.delete-warning {
+  color: var(--danger-color);
+  font-size: 13px;
+}
+
 .dialog-heading,
 .dialog-actions {
   display: flex;
@@ -898,6 +907,12 @@ async function saveProfile() {
   margin-top: 16px;
   font-size: 13px;
   font-weight: 700;
+}
+
+.field-hint {
+  color: var(--muted-color);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .field input {
@@ -928,7 +943,7 @@ async function saveProfile() {
 
 .subject-row {
   display: grid;
-  grid-template-columns: 14px minmax(120px, 1fr) auto 52px 52px;
+  grid-template-columns: 14px minmax(120px, 1fr) 52px 52px;
   align-items: center;
   gap: 12px;
   min-height: 64px;
@@ -957,17 +972,6 @@ async function saveProfile() {
   font-size: 14px;
 }
 
-.subject-name small {
-  color: var(--primary-color);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.profile-dialog .subject-name small {
-  color: var(--popup-muted);
-}
-
-.subject-default,
 .icon-action {
   min-height: 36px;
   border: 1px solid color-mix(in srgb, var(--text-color) 16%, transparent);
@@ -980,13 +984,7 @@ async function saveProfile() {
   cursor: pointer;
 }
 
-.subject-default:disabled {
-  cursor: default;
-  opacity: 0.68;
-}
-
-.icon-action:hover,
-.subject-default:not(:disabled):hover {
+.icon-action:hover {
   background: var(--bg-color);
 }
 
@@ -1124,11 +1122,6 @@ async function saveProfile() {
 
   .subject-row {
     grid-template-columns: 14px minmax(100px, 1fr) auto;
-  }
-
-  .subject-row .subject-default {
-    grid-column: 2;
-    justify-self: start;
   }
 
   .subject-row .icon-action {

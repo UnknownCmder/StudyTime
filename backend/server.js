@@ -7,8 +7,7 @@ const path = require('path')
 dotenv.config({ path: path.join(__dirname, '.env') }); //환경 변수 로드
 // DB 모듈이 환경 변수로 연결 풀을 구성하므로 .env 로딩 뒤에 불러옵니다.
 const { pool } = require('./database/connectDB')
-const { runMigrations } = require('./database/migrate')
-const { resetExpiredRankTimes } = require('./database/db')
+const { runMigrations, resetExpiredRankTimes, checkDatabaseConnection } = require('./database/db')
 const sessionMiddleware = require('./session')()
 
 const port = process.env.PORT || 8080
@@ -42,7 +41,7 @@ app.use('/', index);
 // 서버를 열기 전에 미적용 마이그레이션과 DB 연결을 확인합니다.
 // 접속 설정이 틀리거나 DB가 꺼져 있으면 HTTP 서버를 열지 않고 오류를 표시합니다.
 runMigrations()
-    .then(() => pool.query('SELECT 1'))
+    .then(() => checkDatabaseConnection())
     .then(async () => {
         try {
             await resetExpiredRankTimes()

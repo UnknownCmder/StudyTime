@@ -1,4 +1,185 @@
 const { pool, query, execute } = require('./connectDB');
+const fs = require('fs/promises');
+const path = require('path');
+
+// Account, profile, and verification queries stay in this module so route files
+// only validate requests and format HTTP responses.
+function findAccountById(userTextId) {
+    return query('SELECT id, user_text_id, hashed_pw FROM users WHERE user_text_id = ?', [userTextId]);
+}
+
+function updateLastSignin(userId) {
+    return execute('UPDATE users SET last_signin = UTC_DATE() WHERE id = ?', [userId]);
+}
+
+function findExistingAccount(userTextId, email) {
+    return query('SELECT id FROM users WHERE user_text_id = ? OR email = ? LIMIT 1', [userTextId, email]);
+}
+
+function createUser(userTextId, hashedPassword, email) {
+    return execute(
+        'INSERT INTO users (user_text_id, hashed_pw, email, nickname) VALUES (?, ?, ?, ?)',
+        [userTextId, hashedPassword, email, userTextId],
+    );
+}
+
+function getUserSettings(userId) {
+    return query('SELECT user_text_id, email, nickname, dark_mode, theme_color FROM users WHERE id = ?', [userId]);
+}
+
+async function updateUserSettings(userId, settings) {
+    const allowedColumns = ['user_text_id', 'nickname', 'dark_mode', 'theme_color'];
+    const columns = Object.keys(settings).filter((column) => allowedColumns.includes(column));
+    if (!columns.length) return { user: (await getUserSettings(userId))[0] };
+    if (columns.includes('user_text_id')) {
+        const existingIds = await query(
+            'SELECT id FROM users WHERE user_text_id = ? AND id <> ? LIMIT 1',
+            [settings.user_text_id, userId],
+        );
+        if (existingIds.length) return { conflict: 'user_text_id' };
+    }
+    const assignments = columns.map((column) => `\`${column}\` = ?`).join(', ');
+    await execute(`UPDATE users SET ${assignments} WHERE id = ?`, [...columns.map((column) => settings[column]), userId]);
+    return { user: (await getUserSettings(userId))[0] };
+}
+
+async function changeUserEmail(userId, email) {
+    const existing = await query('SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1', [email, userId]);
+    if (existing.length) return false;
+    await execute('UPDATE users SET email = ? WHERE id = ?', [email, userId]);
+    return true;
+}
+
+function emailIsRegistered(email) {
+    return query('SELECT id FROM users WHERE email = ? LIMIT 1', [email]);
+}
+
+function getEmailVerification(email) {
+    return query('SELECT hashed_code, expired_at FROM email_verification WHERE email = ?', [email]);
+}
+
+function getEmailVerificationExpiry(email) {
+    return query('SELECT expired_at FROM email_verification WHERE email = ? LIMIT 1', [email]);
+}
+
+function saveEmailVerification(email, hashedCode, expiresAt) {
+    return execute(`INSERT INTO email_verification (email, hashed_code, expired_at)
+        VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE hashed_code = VALUES(hashed_code), expired_at = VALUES(expired_at)`,
+    [email, hashedCode, expiresAt]);
+}
+
+function deleteEmailVerification(email) {
+    return execute('DELETE FROM email_verification WHERE email = ?', [email]);
+}
+
+function deleteExpiredEmailVerifications(now) {
+    return execute('DELETE FROM email_verification WHERE expired_at <= ?', [now]);
+}
+
+async function checkDatabaseConnection() {
+    await query('SELECT 1');
+}
+
+function getWeeklyStudyPlans(userId) {
+    return query(`SELECT p.id, p.day_of_week, p.subject_id, s.subject_name, s.subject_color,
+            TIME_FORMAT(p.start_time, '%H:%i') AS start_time,
+            TIME_FORMAT(p.end_time, '%H:%i') AS end_time
+        FROM weekly_study_plan p INNER JOIN user_subjects s ON s.id = p.subject_id
+        WHERE p.user_num_id = ? AND s.user_num_id = ?
+        ORDER BY p.day_of_week, p.start_time`, [userId, userId]);
+}
+
+async function createWeeklyStudyPlan(userId, subjectId, day, startTime, endTime) {
+    const connection = await pool.getConnection();
+    try {
+        await connection.beginTransaction();
+        const [users] = await connection.execute('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId]);
+        if (!users.length) { await connection.rollback(); return { error: 'user_missing' }; }
+        const [overlaps] = await connection.execute(`SELECT id FROM weekly_study_plan
+            WHERE user_num_id = ? AND day_of_week = ? AND start_time < ? AND end_time > ? LIMIT 1`,
+        [userId, day, endTime, startTime]);
+        if (overlaps.length) { await connection.rollback(); return { error: 'overlap' }; }
+        const [subjects] = await connection.execute(
+            'SELECT id FROM user_subjects WHERE id = ? AND user_num_id = ?', [subjectId, userId],
+        );
+        if (!subjects.length) { await connection.rollback(); return { error: 'subject_missing' }; }
+        const [result] = await connection.execute(`INSERT INTO weekly_study_plan
+            (user_num_id, subject_id, day_of_week, start_time, end_time) VALUES (?, ?, ?, ?, ?)`,
+        [userId, subjectId, day, startTime, endTime]);
+        await connection.commit();
+        return { id: result.insertId };
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally { connection.release(); }
+}
+
+async function updateWeeklyStudyPlan(userId, id, subjectId, day, startTime, endTime) {
+    const connection = await pool.getConnection();
+    try {
+        await connection.beginTransaction();
+        const [users] = await connection.execute('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId]);
+        if (!users.length) { await connection.rollback(); return { error: 'user_missing' }; }
+        const [plans] = await connection.execute(
+            'SELECT id FROM weekly_study_plan WHERE id = ? AND user_num_id = ?', [id, userId],
+        );
+        if (!plans.length) { await connection.rollback(); return { error: 'plan_missing' }; }
+        const [overlaps] = await connection.execute(`SELECT id FROM weekly_study_plan
+            WHERE user_num_id = ? AND day_of_week = ? AND id <> ? AND start_time < ? AND end_time > ? LIMIT 1`,
+        [userId, day, id, endTime, startTime]);
+        if (overlaps.length) { await connection.rollback(); return { error: 'overlap' }; }
+        const [subjects] = await connection.execute(
+            'SELECT id FROM user_subjects WHERE id = ? AND user_num_id = ?', [subjectId, userId],
+        );
+        if (!subjects.length) { await connection.rollback(); return { error: 'subject_missing' }; }
+        await connection.execute(`UPDATE weekly_study_plan
+            SET subject_id = ?, day_of_week = ?, start_time = ?, end_time = ?
+            WHERE id = ? AND user_num_id = ?`, [subjectId, day, startTime, endTime, id, userId]);
+        await connection.commit();
+        return { updated: true };
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally { connection.release(); }
+}
+
+function deleteWeeklyStudyPlan(userId, id) {
+    return execute('DELETE FROM weekly_study_plan WHERE id = ? AND user_num_id = ?', [id, userId]);
+}
+
+function getDailyStudyPlans(userId, date) {
+    return query(`SELECT p.id, p.subject_id, s.subject_name, s.subject_color, p.detail, p.isDone
+        FROM daily_study_plan p INNER JOIN user_subjects s ON s.id = p.subject_id
+        WHERE p.user_num_id = ? AND s.user_num_id = ? AND p.plan_date = ? ORDER BY p.id`,
+    [userId, userId, date]);
+}
+
+function createDailyStudyPlan(userId, subjectId, date, detail) {
+    return execute(`INSERT INTO daily_study_plan (user_num_id, subject_id, plan_date, detail)
+        VALUES (?, ?, ?, ?)`, [userId, subjectId, date, detail]);
+}
+
+async function updateDailyStudyPlan(userId, id, subjectId, detail) {
+    const [subjects] = await query('SELECT id FROM user_subjects WHERE id = ? AND user_num_id = ?', [subjectId, userId]);
+    if (!subjects.length) return { error: 'subject_missing' };
+    const result = await execute(
+        'UPDATE daily_study_plan SET subject_id = ?, detail = ? WHERE id = ? AND user_num_id = ?',
+        [subjectId, detail, id, userId],
+    );
+    return { updated: result.affectedRows > 0 };
+}
+
+function setDailyStudyPlanDone(userId, id, isDone) {
+    return execute('UPDATE daily_study_plan SET isDone = ? WHERE id = ? AND user_num_id = ?', [isDone, id, userId]);
+}
+
+function deleteDailyStudyPlan(userId, id) {
+    return execute('DELETE FROM daily_study_plan WHERE id = ? AND user_num_id = ?', [id, userId]);
+}
+
+function deleteUserSubject(userId, subjectId) {
+    return execute('DELETE FROM user_subjects WHERE id = ? AND user_num_id = ?', [subjectId, userId]);
+}
 
 // rank_time의 현재 UTC 일/월 누계를 읽습니다. 초기화 작업 직전에도 오래된 누계가 순위에 섞이지 않게 합니다.
 // 기존 저장 함수가 사용자별 첫 번째 행을 갱신하므로 조회도 같은 행을 사용합니다.
@@ -498,6 +679,65 @@ async function deleteActiveStudyRecord(userId, recordId) {
     return result.affectedRows > 0;
 }
 
+function getAddedColumns(sql) {
+    const tableMatch = sql.match(/\bALTER\s+TABLE\s+`?([\w]+)`?/i);
+    const columnMatches = [...sql.matchAll(/\bADD\s+COLUMN\s+`?([\w]+)`?/gi)];
+    if (!tableMatch || columnMatches.length === 0) return null;
+    const remainingSql = sql
+        .replace(/--[^\r\n]*/g, '')
+        .replace(/\bALTER\s+TABLE\s+`?[\w]+`?/i, '')
+        .replace(/\bADD\s+COLUMN\s+`?[\w]+`?\s+[^,;]+/gi, '')
+        .replace(/[\s,;]+/g, '');
+    if (remainingSql.length > 0) return null;
+    return { table: tableMatch[1], columns: columnMatches.map((match) => match[1]) };
+}
+
+async function migrationIsAlreadyApplied(connection, sql) {
+    const addedColumns = getAddedColumns(sql);
+    if (!addedColumns) return false;
+    const [rows] = await connection.query(`SELECT COLUMN_NAME FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`, [addedColumns.table]);
+    const existingColumns = new Set(rows.map((row) => row.COLUMN_NAME));
+    return addedColumns.columns.every((column) => existingColumns.has(column));
+}
+
+async function runMigrations() {
+    const migrationsDirectory = path.join(__dirname, 'migrations');
+    const connection = await pool.getConnection();
+    let lockAcquired = false;
+    try {
+        const [lockRows] = await connection.query('SELECT GET_LOCK(?, 30) AS acquired', ['studytime_schema_migrations']);
+        lockAcquired = lockRows[0].acquired === 1;
+        if (!lockAcquired) throw new Error('Timed out waiting for the database migration lock');
+        await connection.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+            version varchar(255) NOT NULL PRIMARY KEY,
+            applied_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+
+        const files = (await fs.readdir(migrationsDirectory)).filter((file) => file.endsWith('.sql')).sort();
+        for (const version of files) {
+            const [appliedRows] = await connection.query(
+                'SELECT version FROM schema_migrations WHERE version = ?', [version],
+            );
+            if (appliedRows.length) continue;
+            const sql = await fs.readFile(path.join(migrationsDirectory, version), 'utf8');
+            if (await migrationIsAlreadyApplied(connection, sql)) {
+                console.log(`Migration already present; recording ${version}`);
+            } else {
+                console.log(`Applying migration ${version}`);
+                await connection.query(sql);
+            }
+            await connection.query('INSERT INTO schema_migrations (version) VALUES (?)', [version]);
+        }
+    } finally {
+        try {
+            if (lockAcquired) await connection.query('SELECT RELEASE_LOCK(?)', ['studytime_schema_migrations']);
+        } finally {
+            connection.release();
+        }
+    }
+}
+
 // express-session 저장소는 콜백 인터페이스를 요구하므로 Promise 기반 MySQL 접근 결과를 연결합니다.
 // select=true인 조회는 첫 행만 전달하며, 검색 결과가 없으면 express-session 규약에 맞춰 undefined를 전달합니다.
 function callbackResult(promise, callback, select = false) {
@@ -534,5 +774,12 @@ module.exports = {
     getStudyRecords, getUserSubjects, createUserSubject, createActiveStudyRecord,
     getActiveStudyRecord, setStudyRecordPaused, stopActiveStudyRecord, addStudyRecordRestTime,
     finishActiveStudyRecord, deleteStudyRecord, shortenStudyRecordEndTime, deleteActiveStudyRecord,
+    findAccountById, updateLastSignin, findExistingAccount, createUser, getUserSettings,
+    updateUserSettings, changeUserEmail, emailIsRegistered, getEmailVerification,
+    getEmailVerificationExpiry, saveEmailVerification, deleteEmailVerification,
+    deleteExpiredEmailVerifications, checkDatabaseConnection,
+    getWeeklyStudyPlans, createWeeklyStudyPlan, updateWeeklyStudyPlan, deleteWeeklyStudyPlan,
+    getDailyStudyPlans, createDailyStudyPlan, updateDailyStudyPlan, setDailyStudyPlanDone,
+    deleteDailyStudyPlan, deleteUserSubject, runMigrations,
     resetExpiredRankTimes, getSession, setSession, deleteSession, touchSession, deleteExpiredSessions,
 };
