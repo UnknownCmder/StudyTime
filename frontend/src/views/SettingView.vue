@@ -37,6 +37,7 @@ const editProfileDialog = ref(null)
 const subjectDialog = ref(null)
 const deleteSubjectDialog = ref(null)
 const isDeletingSubject = ref(false)
+const isSavingSubject = ref(false)
 
 const subjects = ref([])
 
@@ -174,6 +175,7 @@ function closeSubjectDialog() {
 }
 
 async function saveSubject() {
+  if (isSavingSubject.value) return
   const name = subjectForm.value.subject_name.trim()
   if (!name) {
     subjectError.value = '과목 이름을 입력해주세요.'
@@ -192,8 +194,11 @@ async function saveSubject() {
     return
   }
 
+  isSavingSubject.value = true
+  subjectError.value = ''
   try {
     if (subjectForm.value.id) {
+      const subjectId = subjectForm.value.id
       const response = await fetch(`/api/studyRecord/subjects/${subjectForm.value.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -205,8 +210,9 @@ async function saveSubject() {
       })
       const data = await response.json().catch(() => ({}))
       if (response.ok) {
-        const index = subjects.value.findIndex(subject => subject.id === subjectForm.value.id)
+        const index = subjects.value.findIndex(subject => String(subject.id) === String(subjectId))
         if (index >= 0) subjects.value[index] = { ...subjects.value[index], ...data }
+        else subjects.value.push(data)
       } else {
         throw new Error(data.message || '과목을 수정하지 못했습니다.')
       }
@@ -231,6 +237,8 @@ async function saveSubject() {
     closeSubjectDialog()
   } catch (error) {
     subjectError.value = error.message
+  } finally {
+    isSavingSubject.value = false
   }
 }
 
@@ -537,7 +545,7 @@ async function saveProfile() {
     </section>
 
   <dialog ref="subjectDialog" class="profile-dialog">
-    <form method="dialog" @submit.prevent="saveSubject">
+    <form @submit.prevent="saveSubject">
       <div class="dialog-heading">
         <h2>{{ subjectForm.id ? '과목 수정' : '과목 추가' }}</h2>
         <button class="icon-button" type="button" aria-label="닫기" @click="closeSubjectDialog">×</button>
@@ -557,7 +565,9 @@ async function saveProfile() {
 
       <div class="dialog-actions">
         <button class="secondary-button" type="button" @click="closeSubjectDialog">취소</button>
-        <button class="primary-button" type="submit">저장</button>
+        <button class="primary-button" type="submit" :disabled="isSavingSubject">
+          {{ isSavingSubject ? '저장 중...' : '저장' }}
+        </button>
       </div>
     </form>
   </dialog>
