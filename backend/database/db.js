@@ -335,6 +335,18 @@ async function createUserSubject(userId, subjectName, subjectColor) {
     return { id: result.insertId, subject_name: subjectName, subject_color: subjectColor };
 }
 
+async function updateUserSubject(userId, subjectId, subjectName, subjectColor) {
+    await execute(
+        'UPDATE user_subjects SET subject_name = ?, subject_color = ? WHERE id = ? AND user_num_id = ?',
+        [subjectName, subjectColor, subjectId, userId],
+    );
+    const [subject] = await query(
+        'SELECT id, subject_name, subject_color FROM user_subjects WHERE id = ? AND user_num_id = ?',
+        [subjectId, userId],
+    );
+    return subject || null;
+}
+
 // 타이머 시작 시 미완료 기록을 만듭니다.
 // MySQL DATETIME에 0을 저장할 수 없어 완료/일시정지 여부는 NULL로 표현합니다.
 async function createActiveStudyRecord(userId) {
@@ -808,7 +820,7 @@ function deleteExpiredSessions(callback) {
 // 라우트와 MySQLSessionStore가 사용할 DB 동작만 공개합니다.
 module.exports = {
     getStudyRankings, getStudyStats,
-    getStudyRecords, getUserSubjects, createUserSubject, createActiveStudyRecord,
+    getStudyRecords, getUserSubjects, createUserSubject, updateUserSubject, createActiveStudyRecord,
     getActiveStudyRecord, setStudyRecordPaused, stopActiveStudyRecord, addStudyRecordRestTime,
     finishActiveStudyRecord, deleteStudyRecord, shortenStudyRecordEndTime, deleteActiveStudyRecord,
     findAccountById, updateLastSignin, findExistingAccount, createUser, getUserSettings,
