@@ -83,6 +83,7 @@ router.delete('/subjects/:subjectId', async (req, res, next) => {
         }
         res.send({ deleted: true, id: subjectId });
     } catch (error) {
+        console.error('과목 삭제 실패:', error.code || error.name, error.message);
         next(error);
     }
 });

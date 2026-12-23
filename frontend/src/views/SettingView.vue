@@ -563,7 +563,7 @@ async function saveProfile() {
   </dialog>
 
   <dialog ref="deleteSubjectDialog" class="profile-dialog">
-    <form method="dialog" @submit.prevent="deleteSubject">
+    <form>
       <div class="dialog-heading">
         <h2>과목 삭제</h2>
         <button class="icon-button" type="button" aria-label="닫기" @click="closeDeleteSubject">×</button>
@@ -573,7 +573,7 @@ async function saveProfile() {
       <p v-if="subjectError" class="form-error" role="alert">{{ subjectError }}</p>
       <div class="dialog-actions">
         <button class="secondary-button" type="button" @click="closeDeleteSubject">취소</button>
-        <button class="primary-button danger-button" type="submit" :disabled="isDeletingSubject">
+        <button class="primary-button danger-button" type="button" :disabled="isDeletingSubject" @click="deleteSubject">
           {{ isDeletingSubject ? '삭제 중...' : '삭제' }}
         </button>
       </div>

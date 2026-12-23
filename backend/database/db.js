@@ -177,8 +177,45 @@ function deleteDailyStudyPlan(userId, id) {
     return execute('DELETE FROM daily_study_plan WHERE id = ? AND user_num_id = ?', [id, userId]);
 }
 
-function deleteUserSubject(userId, subjectId) {
-    return execute('DELETE FROM user_subjects WHERE id = ? AND user_num_id = ?', [subjectId, userId]);
+async function deleteUserSubject(userId, subjectId) {
+    const connection = await pool.getConnection();
+    try {
+        await connection.beginTransaction();
+        const [subjects] = await connection.execute(
+            'SELECT id FROM user_subjects WHERE id = ? AND user_num_id = ? FOR UPDATE',
+            [subjectId, userId],
+        );
+        if (!subjects.length) {
+            await connection.rollback();
+            return { affectedRows: 0 };
+        }
+
+        // Remove dependent rows explicitly so deletion works with existing databases
+        // whose foreign keys were created without ON DELETE CASCADE.
+        await connection.execute(
+            'DELETE FROM daily_study_plan WHERE subject_id = ? AND user_num_id = ?',
+            [subjectId, userId],
+        );
+        await connection.execute(
+            'DELETE FROM weekly_study_plan WHERE subject_id = ? AND user_num_id = ?',
+            [subjectId, userId],
+        );
+        await connection.execute(
+            'DELETE FROM study_record WHERE subject_id = ? AND user_num_id = ?',
+            [subjectId, userId],
+        );
+        const [result] = await connection.execute(
+            'DELETE FROM user_subjects WHERE id = ? AND user_num_id = ?',
+            [subjectId, userId],
+        );
+        await connection.commit();
+        return result;
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
 }
 
 // rank_time의 현재 UTC 일/월 누계를 읽습니다. 초기화 작업 직전에도 오래된 누계가 순위에 섞이지 않게 합니다.
