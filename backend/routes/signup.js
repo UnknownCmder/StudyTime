@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 // 계정 INSERT는 결과 메타데이터를 쓰지 않으므로 공통 execute 헬퍼를 이용합니다.
-const { execute, query } = require('../database/connectDB');
+const { createUser, findExistingAccount } = require('../database/db');
 const { hashPassword } = require('../utils/password');
 
 router.post('/', async function (req, res, next) {
@@ -24,6 +24,11 @@ router.post('/', async function (req, res, next) {
         return;
     }
 
+    if (!/^[A-Za-z0-9_]+$/.test(id)) {
+        res.status(400).send({ message: '아이디에는 영문자, 숫자, 밑줄(_)만 사용할 수 있습니다.' });
+        return;
+    }
+
     if (typeof password !== 'string' || password.length < 6 || password.length > 20) {
         res.status(400).send({ message: '비밀번호는 문자가 포함된 6자 이상 20자 이하로 입력해주세요.' });
         return;
@@ -40,10 +45,7 @@ router.post('/', async function (req, res, next) {
     }
 
     try {
-        const existingAccounts = await query(
-            'SELECT id FROM users WHERE user_text_id = ? OR email = ? LIMIT 1',
-            [id, email],
-        );
+        const existingAccounts = await findExistingAccount(id, email);
         if (existingAccounts.length) {
             res.status(409).send({ message: '아이디 또는 이메일이 이미 사용 중입니다.' });
             return;
@@ -55,10 +57,7 @@ router.post('/', async function (req, res, next) {
         // Promise가 성공적으로 끝난 뒤에만 가입 성공 응답을 보냅니다.
         // 중복 아이디의 MySQL 고유 키 오류는 아래에서 ER_DUP_ENTRY로 구분합니다.
         // 원문 비밀번호가 아닌 해시를 users.hashed_pw 컬럼에 저장합니다.
-        await execute(
-            'INSERT INTO users (user_text_id, hashed_pw, email) VALUES (?, ?, ?)',
-            [id, hashedPassword, email],
-        );
+        await createUser(id, hashedPassword, email);
         delete req.session.verifiedEmail;
         res.status(201).send({ message: '회원가입이 완료되었습니다.' });
     } catch (error) {

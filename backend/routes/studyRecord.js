@@ -4,6 +4,8 @@ const {
     getStudyRecords,
     getUserSubjects,
     createUserSubject,
+    updateUserSubject,
+    deleteUserSubject,
     createActiveStudyRecord,
     getActiveStudyRecord,
     setStudyRecordPaused,
@@ -60,6 +62,58 @@ router.post('/subjects', async (req, res, next) => {
             res.status(409).send({ message: '이미 등록된 과목 이름입니다.' });
             return;
         }
+        next(error);
+    }
+});
+
+router.put('/subjects/:subjectId', async (req, res, next) => {
+    const session = requireSession(req, res);
+    if (!session) return;
+
+    const subjectId = Number(req.params.subjectId);
+    const { subject_name: subjectName, subject_color: subjectColor } = req.body;
+    if (!Number.isSafeInteger(subjectId) || subjectId < 1
+        || typeof subjectName !== 'string' || !subjectName.trim() || Array.from(subjectName.trim()).length > 20
+        || typeof subjectColor !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(subjectColor)) {
+        res.status(400).send({ message: '과목명(1~20자)과 6자리 색상 코드를 확인해주세요.' });
+        return;
+    }
+
+    try {
+        const subject = await updateUserSubject(session.userId, subjectId, subjectName.trim(), subjectColor);
+        if (!subject) {
+            res.status(404).send({ message: '수정할 과목을 찾을 수 없습니다.' });
+            return;
+        }
+        res.send(subject);
+    } catch (error) {
+        if (error.code === 'ER_DUP_ENTRY') {
+            res.status(409).send({ message: '이미 등록된 과목 이름입니다.' });
+            return;
+        }
+        next(error);
+    }
+});
+
+router.delete('/subjects/:subjectId', async (req, res, next) => {
+    const session = requireSession(req, res);
+    if (!session) return;
+
+    const subjectId = Number(req.params.subjectId);
+    if (!Number.isSafeInteger(subjectId) || subjectId < 1) {
+        res.status(400).send({ message: '올바른 과목을 선택해주세요.' });
+        return;
+    }
+
+    try {
+        const result = await deleteUserSubject(session.userId, subjectId);
+        if (!result.affectedRows) {
+            res.status(404).send({ message: '삭제할 과목을 찾을 수 없습니다.' });
+            return;
+        }
+        res.send({ deleted: true, id: subjectId });
+    } catch (error) {
+        console.error('과목 삭제 실패:', error.code || error.name, error.message);
         next(error);
     }
 });

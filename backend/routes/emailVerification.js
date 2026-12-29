@@ -1,7 +1,14 @@
 const crypto = require('crypto');
 const express = require('express');
 const router = express.Router();
-const { execute, query } = require('../database/connectDB');
+const {
+    deleteExpiredEmailVerifications,
+    emailIsRegistered,
+    getEmailVerificationExpiry,
+    saveEmailVerification,
+    getEmailVerification,
+    deleteEmailVerification,
+} = require('../database/db');
 const { sendVerificationCode } = require('../utils/email');
 
 const CODE_LIFETIME_MS = 10 * 60 * 1000;
@@ -10,7 +17,7 @@ const CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
 
 // 만료된 인증 코드 행을 세션 정리와 같은 15분 간격으로 제거합니다.
 const cleanupTimer = setInterval(() => {
-    execute('DELETE FROM email_verification WHERE expired_at <= ?', [Date.now()])
+    deleteExpiredEmailVerifications(Date.now())
         .catch((error) => console.error('Failed to clean up expired email verification codes:', error));
 }, CLEANUP_INTERVAL_MS);
 cleanupTimer.unref();
@@ -36,12 +43,12 @@ router.post('/send', async (req, res, next) => {
     }
 
     try {
-        const existingUsers = await query('SELECT id FROM users WHERE email = ? LIMIT 1', [email]);
+        const existingUsers = await emailIsRegistered(email);
         if (existingUsers.length) {
             return res.status(409).send({ message: '이미 사용 중인 이메일입니다.' });
         }
 
-        const existingCode = await query('SELECT expired_at FROM email_verification WHERE email = ? LIMIT 1', [email]);
+        const existingCode = await getEmailVerificationExpiry(email);
         if (existingCode.length && existingCode[0].expired_at - CODE_LIFETIME_MS + RESEND_INTERVAL_MS > Date.now()) {
             return res.status(429).send({ message: '인증 코드는 1분 후 다시 요청할 수 있습니다.' });
         }
@@ -49,9 +56,7 @@ router.post('/send', async (req, res, next) => {
         const code = crypto.randomInt(100000, 1000000).toString();
         const hashedCode = hashCode(email, code);
         await sendVerificationCode(email, code);
-        await execute(`INSERT INTO email_verification (email, hashed_code, expired_at)
-            VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE hashed_code = VALUES(hashed_code), expired_at = VALUES(expired_at)`,
-        [email, hashedCode, Date.now() + CODE_LIFETIME_MS]);
+        await saveEmailVerification(email, hashedCode, Date.now() + CODE_LIFETIME_MS);
 
         return res.send({ message: '인증 코드를 이메일로 보냈습니다. 10분 안에 입력해주세요.' });
     } catch (error) {
@@ -67,9 +72,9 @@ router.post('/verify', async (req, res, next) => {
     }
 
     try {
-        const rows = await query('SELECT hashed_code, expired_at FROM email_verification WHERE email = ?', [email]);
+        const rows = await getEmailVerification(email);
         if (!rows.length || Number(rows[0].expired_at) <= Date.now()) {
-            await execute('DELETE FROM email_verification WHERE email = ?', [email]);
+            await deleteEmailVerification(email);
             return res.status(400).send({ message: '인증 코드가 없거나 만료되었습니다. 새 코드를 요청해주세요.' });
         }
 
@@ -80,7 +85,7 @@ router.post('/verify', async (req, res, next) => {
         }
 
         req.session.verifiedEmail = email;
-        await execute('DELETE FROM email_verification WHERE email = ?', [email]);
+        await deleteEmailVerification(email);
         return res.send({ message: '이메일 인증이 완료되었습니다.' });
     } catch (error) {
         next(error);

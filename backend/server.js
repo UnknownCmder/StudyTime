@@ -7,7 +7,7 @@ const path = require('path')
 dotenv.config({ path: path.join(__dirname, '.env') }); //환경 변수 로드
 // DB 모듈이 환경 변수로 연결 풀을 구성하므로 .env 로딩 뒤에 불러옵니다.
 const { pool } = require('./database/connectDB')
-const { resetExpiredRankTimes } = require('./database/db')
+const { runMigrations, resetExpiredRankTimes, checkDatabaseConnection } = require('./database/db')
 const sessionMiddleware = require('./session')()
 
 const port = process.env.PORT || 8080
@@ -19,7 +19,6 @@ app.use(cors({
 app.use(express.json())
 // API 라우트보다 먼저 세션을 복원해 각 라우트에서 req.session을 쓸 수 있게 합니다.
 app.use(sessionMiddleware)
-app.use('/', express.static(path.join(__dirname, 'public')))
 
 const index = require('./routes/index');
 const signin = require('./routes/signin');
@@ -28,6 +27,7 @@ const emailVerification = require('./routes/emailVerification');
 const studyRecord = require('./routes/studyRecord');
 const studyPlan = require('./routes/studyPlan');
 const studyStats = require('./routes/studyStats'); // 홈 순위 및 개인 공부 통계 API입니다.
+const settings = require('./routes/settings');
 
 app.use('/api/signin', signin); // 로그인, 로그아웃 및 로그인 상태 API
 app.use('/api/signup', signup);
@@ -35,11 +35,13 @@ app.use('/api/email-verification', emailVerification);
 app.use('/api/studyRecord', studyRecord);
 app.use('/api/studyPlan', studyPlan);
 app.use('/api/studyStats', studyStats);
+app.use('/api/settings', settings);
 app.use('/', index);
 
-// 테이블이나 컬럼은 생성하지 않고, 설정한 MySQL 서버/DB에 연결할 수 있는지만 확인합니다.
+// 서버를 열기 전에 미적용 마이그레이션과 DB 연결을 확인합니다.
 // 접속 설정이 틀리거나 DB가 꺼져 있으면 HTTP 서버를 열지 않고 오류를 표시합니다.
-pool.query('SELECT 1')
+runMigrations()
+    .then(() => checkDatabaseConnection())
     .then(async () => {
         try {
             await resetExpiredRankTimes()

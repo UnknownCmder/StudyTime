@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 // 로그인 사용자 조회는 공통 MySQL query 헬퍼를 사용합니다.
-const { query } = require('../database/connectDB');
+const { findAccountById, updateLastSignin } = require('../database/db');
 const { verifyPassword } = require('../utils/password');
 
 // 로그인 세션이 있으면 반환하고, 로그인하지 않았으면 null을 반환합니다.
@@ -49,7 +49,7 @@ router.post('/', async (req, res, next) => {
         // query는 행 배열을 Promise로 반환하므로 첫 행을 사용자 정보로 꺼냅니다.
         // 입력값은 SQL 문자열에 이어 붙이지 않고 ? 파라미터로 전달합니다.
         // 비밀번호 해시 컬럼명은 실제 users 테이블 정의의 hashed_pw와 일치시킵니다.
-        const [user] = await query('SELECT id, user_text_id, hashed_pw FROM users WHERE user_text_id = ?', [id]);
+        const [user] = await findAccountById(id);
         // 계정이 없을 때도 비밀번호 오류와 같은 메시지로 응답합니다.
         if (!user) {
             res.status(401).send({ message: '아이디 또는 비밀번호가 올바르지 않습니다.' });
@@ -64,7 +64,7 @@ router.post('/', async (req, res, next) => {
             return;
         }
 
-        await query('UPDATE users SET last_signin = UTC_DATE() WHERE id = ?', [user.id]);
+        await updateLastSignin(user.id);
 
         // 로그인할 때 세션 ID를 갱신해 세션 고정 공격을 막습니다.
         req.session.regenerate((sessionError) => {

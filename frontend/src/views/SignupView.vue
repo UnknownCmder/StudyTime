@@ -53,6 +53,10 @@ async function handleVerifyCode() {
 
 async function handleSignup() {
     errorMessage.value = ''
+    if (!/^[A-Za-z0-9_]{1,20}$/.test(id.value)) {
+        errorMessage.value = '아이디는 1자 이상 20자 이하이며, 영문자·숫자·밑줄(_)만 사용할 수 있습니다.'
+        return
+    }
     if (!emailVerified.value) {
         errorMessage.value = '먼저 이메일 인증을 완료해주세요.'
         return
@@ -82,7 +86,16 @@ async function handleSignup() {
 
             <label class="input-group">
                 <span>아이디</span>
-                <input v-model="id" type="text" autocomplete="username" required />
+                <input
+                    v-model="id"
+                    type="text"
+                    autocomplete="username"
+                    maxlength="20"
+                    pattern="[A-Za-z0-9_]{1,20}"
+                    title="영문자, 숫자, 밑줄(_)만 사용할 수 있습니다."
+                    required
+                />
+                <small class="input-hint">영문자, 숫자, 밑줄(_)만 사용할 수 있습니다.</small>
             </label>
 
             <label class="input-group">
@@ -178,6 +191,13 @@ async function handleSignup() {
     display: block;
     margin-bottom: 6px;
     font-weight: 700;
+}
+
+.input-hint {
+    display: block;
+    margin-top: 6px;
+    color: var(--muted-color);
+    font-size: 0.85rem;
 }
 
 .email-notice {
