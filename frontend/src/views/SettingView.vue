@@ -187,7 +187,7 @@ async function saveSubject() {
   }
 
   const existing = subjects.value.find(subject =>
-    subject.subject_name === name && subject.id !== subjectForm.value.id,
+    subject.subject_name === name && String(subject.id) !== String(subjectForm.value.id),
   )
   if (existing) {
     subjectError.value = '이미 등록된 과목 이름입니다.'
